@@ -16,16 +16,21 @@ const TRANSLATIONS = {
     "settings.playlistZapping.description": "点击直播间时附带当前列表周边频道，可在本地播放器内直接切换上下台",
     "settings.refreshOnOpen.label": "每次打开自动刷新",
     "settings.refreshOnOpen.description": "开启后每次打开或切回「聚合直播」页面自动拉取最新直播列表；关闭则保留上次列表，仅手动点击刷新时更新",
+    "settings.bilibiliCookie.label": "B站登录 Cookie",
+    "settings.bilibiliCookie.description": "用于解锁 B站 原画/蓝光等高画质直播流，留空则匿名观看（也可在页面右上角「设置」中扫码登录）",
+    "settings.douyuCookie.label": "斗鱼登录 Cookie",
+    "settings.douyuCookie.description": "用于解锁斗鱼高画质直播流，留空则匿名观看",
+    "settings.huyaCookie.label": "虎牙登录 Cookie",
+    "settings.huyaCookie.description": "用于解锁虎牙部分房间高画质直播流，留空则匿名观看",
     pageLabel: "聚合直播",
     pageTitle: "聚合直播",
     homeFavoritesTitle: "关注的直播",
     homePlazaTitle: "热门直播",
     searchSectionLabel: "直播间",
-    searchPlaceholder: "搜索主播或直播间（B站 / 虎牙 / 斗鱼）...",
+    searchPlaceholder: "搜索主播、房间号或粘贴直播链接...",
+    clearSearchLabel: "清空搜索",
     filterPlatform: "平台",
     filterCategory: "分区",
-    sortHot: "热门优先",
-    sortPlatform: "按平台分组",
     platformAll: "全部",
     platformBilibili: "B站",
     platformHuya: "虎牙",
@@ -34,13 +39,19 @@ const TRANSLATIONS = {
     platformXiaohongshu: "小红书",
     platformFavorites: "我的关注",
     categoryAll: "全部分区",
-    actionDirect: "链接直达",
-    actionAccount: "账号登录",
+    actionSettings: "插件设置",
     actionRefresh: "刷新",
-    refreshingLabel: "刷新中...",
-    refreshOnOpenLabel: "每次打开刷新",
+    refreshingLabel: "刷新中",
+    refreshOnOpenLabel: "每次打开自动刷新",
+    refreshOnOpenDesc: "开启后每次打开或切回「聚合直播」自动拉取最新直播列表；关闭则保留上次列表，仅手动点击刷新时更新",
     refreshOnOpenEnabledToast: "已开启每次打开自动刷新",
     refreshOnOpenDisabledToast: "已关闭每次打开自动刷新",
+    openHostSettingsBtn: "更多插件配置（默认平台 / 协议 / 画质 / Cookie）",
+    settingsDialogTitle: "插件设置",
+    tabGeneral: "常规与偏好",
+    tabBiliQr: "B站扫码登录",
+    tabCookies: "Cookie 管理",
+    cookieConfiguredInSettings: "已在插件设置中配置",
     retryLabel: "重试",
     loadMoreLabel: "加载更多",
     allLoadedLabel: "已加载全部",
@@ -64,18 +75,6 @@ const TRANSLATIONS = {
     lineLabel: "CDN 线路",
     loginRequiredHint: "需登录",
     playNow: "立即播放",
-    directDialogTitle: "链接 / 房间号直达",
-    directDialogHint: "支持粘贴 B站 / 虎牙 / 斗鱼 / 抖音 / 小红书直播间链接、分享短链（b23.tv、v.douyin.com、xhslink.com），或选择平台后输入房间号。",
-    directPlatformLabel: "平台（输入纯房间号时生效）",
-    directPlatformAuto: "自动识别链接",
-    directInputLabel: "直播间链接或房间号",
-    directInputPlaceholder: "粘贴链接、分享文案，或输入房间号...",
-    directInspectBtn: "查看清晰度与线路",
-    directPlayBtn: "直接播放",
-    directInputRequired: "请输入直播间链接或房间号",
-    accountDialogTitle: "账号与 Cookie 管理",
-    tabBiliQr: "B站扫码登录",
-    tabCookies: "Cookie 管理",
     qrLoading: "正在生成二维码...",
     qrRefresh: "刷新二维码",
     qrTip: "请使用手机 B站 App 扫描二维码登录，登录态仅保存在当前用户的插件存储中，可用于解锁高画质直播流。",
@@ -106,16 +105,21 @@ const TRANSLATIONS = {
     "settings.playlistZapping.description": "Attach nearby live rooms to the playlist for next/prev switching inside the native player",
     "settings.refreshOnOpen.label": "Refresh on Open",
     "settings.refreshOnOpen.description": "Automatically refresh live rooms every time the Live Streams page is opened; when off, keep the last loaded list until manually refreshed",
+    "settings.bilibiliCookie.label": "Bilibili Cookie",
+    "settings.bilibiliCookie.description": "Optional Cookie (with SESSDATA) to unlock higher Bilibili stream bitrates",
+    "settings.douyuCookie.label": "Douyu Cookie",
+    "settings.douyuCookie.description": "Optional Cookie to unlock higher Douyu stream bitrates",
+    "settings.huyaCookie.label": "Huya Cookie",
+    "settings.huyaCookie.description": "Optional Cookie to unlock select high-bitrate Huya rooms",
     pageLabel: "Live Streams",
     pageTitle: "Live Streams",
     homeFavoritesTitle: "Followed Live",
     homePlazaTitle: "Hot Live",
     searchSectionLabel: "Live Rooms",
-    searchPlaceholder: "Search streamers or rooms (Bilibili / Huya / Douyu)...",
+    searchPlaceholder: "Search streamers, room IDs, or paste live URL...",
+    clearSearchLabel: "Clear search",
     filterPlatform: "Platform",
     filterCategory: "Category",
-    sortHot: "Popular",
-    sortPlatform: "By Platform",
     platformAll: "All",
     platformBilibili: "Bilibili",
     platformHuya: "Huya",
@@ -124,13 +128,19 @@ const TRANSLATIONS = {
     platformXiaohongshu: "Xiaohongshu",
     platformFavorites: "Following",
     categoryAll: "All Categories",
-    actionDirect: "Open Link",
-    actionAccount: "Accounts",
+    actionSettings: "Settings",
     actionRefresh: "Refresh",
-    refreshingLabel: "Refreshing...",
-    refreshOnOpenLabel: "Refresh on open",
+    refreshingLabel: "Refreshing",
+    refreshOnOpenLabel: "Auto-refresh on open",
+    refreshOnOpenDesc: "Automatically refresh live rooms when opening or returning to Live Streams; when off, keep the last list until manually refreshed",
     refreshOnOpenEnabledToast: "Auto-refresh on open enabled",
     refreshOnOpenDisabledToast: "Auto-refresh on open disabled",
+    openHostSettingsBtn: "More Plugin Settings (Default Platform / Protocol / Cookies)",
+    settingsDialogTitle: "Plugin Settings",
+    tabGeneral: "General",
+    tabBiliQr: "Bilibili QR Login",
+    tabCookies: "Cookies",
+    cookieConfiguredInSettings: "Configured in plugin settings",
     retryLabel: "Retry",
     loadMoreLabel: "Load More",
     allLoadedLabel: "All rooms loaded",
@@ -154,18 +164,6 @@ const TRANSLATIONS = {
     lineLabel: "CDN Line",
     loginRequiredHint: "Login",
     playNow: "Play Now",
-    directDialogTitle: "Open Room Link / ID",
-    directDialogHint: "Paste a live room URL or short link (Bilibili / Huya / Douyu / Douyin / Xiaohongshu), or select a platform and enter a room ID.",
-    directPlatformLabel: "Platform (for numeric room IDs)",
-    directPlatformAuto: "Auto-detect URL",
-    directInputLabel: "Room URL or ID",
-    directInputPlaceholder: "Paste URL, share text, or room ID...",
-    directInspectBtn: "Inspect Quality & Lines",
-    directPlayBtn: "Play Now",
-    directInputRequired: "Please enter a live room URL or room ID",
-    accountDialogTitle: "Accounts & Cookies",
-    tabBiliQr: "Bilibili QR Login",
-    tabCookies: "Cookies",
     qrLoading: "Generating QR code...",
     qrRefresh: "Refresh QR",
     qrTip: "Scan with the Bilibili mobile app. Cookies are stored privately per user to unlock higher stream bitrates.",
@@ -217,7 +215,7 @@ function getErrorMessage(err, fallback) {
 export async function register(ctx) {
   const disposeI18n = ctx.ui.registerTranslations(TRANSLATIONS);
   const t = (key, params) => ctx.ui.t(key, params);
-  const { TileCard, Button, Input, Textarea, Select, Tabs, Tag, Loading, FormItem, Switch, EmptyState } = ctx.ui.components;
+  const { TileCard, Button, Textarea, Select, Tabs, Tag, Loading, FormItem, Switch, EmptyState } = ctx.ui.components;
 
   // Read initial settings for default filters & toolbar state
   let initialDefaultPlatform = "all";
@@ -634,134 +632,15 @@ export async function register(ctx) {
     });
   }
 
-  // ==================== Dialog 2: Direct Link / Short-Link / Room ID ====================
+  // ==================== Dialog 2: Unified Plugin Settings & Account Login ====================
 
-  const DirectPlayDialog = defineComponent({
-    name: "YolDirectPlayDialog",
+  const SettingsAndAccountDialog = defineComponent({
+    name: "YolSettingsAndAccountDialog",
     props: {
       onClose: { type: Function, default: null },
     },
     setup(props) {
-      const platform = ref("bilibili");
-      const input = ref("");
-      const busy = ref(false);
-      const errorText = ref("");
-
-      const platformOptions = computed(() => [
-        { value: "bilibili", label: t("platformBilibili") },
-        { value: "huya", label: t("platformHuya") },
-        { value: "douyu", label: t("platformDouyu") },
-        { value: "douyin", label: t("platformDouyin") },
-        { value: "xiaohongshu", label: t("platformXiaohongshu") },
-      ]);
-
-      const runPlay = async () => {
-        const raw = input.value.trim();
-        if (!raw) {
-          errorText.value = t("directInputRequired");
-          return;
-        }
-        busy.value = true;
-        errorText.value = "";
-        try {
-          const res = await ctx.plugin.invoke("preparePlay", {
-            input: raw,
-            platform: platform.value,
-          });
-          if (!res || !res.ok) {
-            errorText.value = (res && res.error) || t("playFailed");
-            return;
-          }
-          await launchPlayback(res);
-          if (props.onClose) props.onClose();
-        } catch (err) {
-          errorText.value = getErrorMessage(err, t("playFailed"));
-        } finally {
-          busy.value = false;
-        }
-      };
-
-      const runInspect = async () => {
-        const raw = input.value.trim();
-        if (!raw) {
-          errorText.value = t("directInputRequired");
-          return;
-        }
-        busy.value = true;
-        errorText.value = "";
-        try {
-          const res = await ctx.plugin.invoke("inspectRoom", {
-            input: raw,
-            platform: platform.value,
-          });
-          if (!res || !res.platform || !res.roomId) {
-            errorText.value = (res && res.error) || t("playFailed");
-            return;
-          }
-          if (props.onClose) props.onClose();
-          openRoomOptionsDialog(res, "");
-        } catch (err) {
-          errorText.value = getErrorMessage(err, t("playFailed"));
-        } finally {
-          busy.value = false;
-        }
-      };
-
-      return () =>
-        h("div", { class: "yol-dialog-body" }, [
-          h("p", { class: "yol-hint" }, t("directDialogHint")),
-          h(FormItem, { label: t("directPlatformLabel") }, () =>
-            h(Select, {
-              modelValue: platform.value,
-              options: platformOptions.value,
-              "onUpdate:modelValue": (val) => {
-                platform.value = String(val);
-              },
-            })
-          ),
-          h(FormItem, { label: t("directInputLabel") }, () =>
-            h(Input, {
-              modelValue: input.value,
-              placeholder: t("directInputPlaceholder"),
-              clearable: true,
-              "onUpdate:modelValue": (val) => {
-                input.value = String(val);
-                errorText.value = "";
-              },
-              onEnter: runPlay,
-            })
-          ),
-          errorText.value ? h("div", { class: "yol-error-box" }, errorText.value) : null,
-          h("div", { class: "yol-row-actions" }, [
-            h(
-              Button,
-              { variant: "default", disabled: busy.value, onClick: runInspect },
-              () => t("directInspectBtn")
-            ),
-            h(
-              Button,
-              { variant: "primary", loading: busy.value, onClick: runPlay },
-              () => t("directPlayBtn")
-            ),
-          ]),
-        ]);
-    },
-  });
-
-  function openDirectPlayDialog() {
-    const handle = ctx.ui.openDialog({
-      title: t("directDialogTitle"),
-      component: DirectPlayDialog,
-      props: { onClose: () => handle.close() },
-    });
-  }
-
-  // ==================== Dialog 3: Accounts & Cookie Management ====================
-
-  const AuthDialog = defineComponent({
-    name: "YolAuthDialog",
-    setup() {
-      const activeTab = ref("qr");
+      const activeTab = ref("general");
       const qrLoading = ref(false);
       const qrImg = ref("");
       const qrStatus = ref("");
@@ -774,6 +653,7 @@ export async function register(ctx) {
       const savingCookie = ref(false);
 
       const tabItems = computed(() => [
+        { key: "general", label: t("tabGeneral") },
         { key: "qr", label: t("tabBiliQr") },
         { key: "cookies", label: t("tabCookies") },
       ]);
@@ -872,9 +752,16 @@ export async function register(ctx) {
         }
       }
 
+      async function openHostPluginSettings() {
+        if (props.onClose) props.onClose();
+        if (ctx.navigation && typeof ctx.navigation.openPluginSettings === "function") {
+          await ctx.navigation.openPluginSettings();
+        }
+      }
+
       onMounted(() => {
+        void syncRefreshOnOpenPref();
         void loadAuthStatus();
-        void startQr();
       });
 
       onBeforeUnmount(() => {
@@ -890,86 +777,117 @@ export async function register(ctx) {
               activeTab.value = String(val);
               if (activeTab.value === "qr" && !qrImg.value && !qrLoading.value) {
                 void startQr();
+              } else if (activeTab.value !== "qr") {
+                stopPoll();
               }
             },
           }),
 
-          activeTab.value === "qr"
-            ? h("div", { class: "yol-qr-panel" }, [
-                qrLoading.value
-                  ? h("div", { class: "yol-loading-center" }, [h(Loading)])
-                  : qrImg.value
-                    ? h("img", { class: "yol-qr-img", src: qrImg.value, alt: "Bilibili QR" })
-                    : null,
-                qrStatus.value ? h("div", { class: "yol-qr-status" }, qrStatus.value) : null,
-                h("p", { class: "yol-hint" }, t("qrTip")),
-                h(Button, { variant: "default", size: "small", onClick: startQr }, () => t("qrRefresh")),
-              ])
-            : h("div", { class: "yol-dialog-body" }, [
-                h("p", { class: "yol-hint" }, t("cookieHint")),
-                h(
-                  "div",
-                  { class: "yol-platform-list" },
-                  authPlatforms.value.map((p) =>
-                    h("div", { key: p.platform, class: "yol-platform-row" }, [
-                      h("div", { class: "yol-platform-info" }, [
-                        h("div", { class: "yol-platform-name" }, platformLabel(p.platform)),
-                        h(
-                          "div",
-                          { class: "yol-platform-hint" },
-                          p.loggedIn ? p.accountHint || t("cookieLoggedIn") : t("cookieNotLoggedIn")
-                        ),
-                      ]),
-                      p.loggedIn
-                        ? h(
-                            Button,
-                            { variant: "danger", size: "small", onClick: () => clearCookie(p.platform) },
-                            () => t("cookieClearBtn")
-                          )
-                        : h(Tag, { type: "default" }, () => t("cookieNotLoggedIn")),
-                    ])
-                  )
-                ),
-                h(FormItem, { label: t("cookieSelectPlatform") }, () =>
-                  h(Select, {
-                    modelValue: selectedPlatform.value,
-                    options: cookiePlatformOptions.value,
-                    "onUpdate:modelValue": (val) => {
-                      selectedPlatform.value = String(val);
-                    },
-                  })
-                ),
-                h(FormItem, { label: t("cookieInputLabel") }, () =>
-                  h(Textarea, {
-                    modelValue: cookieInput.value,
-                    placeholder: t("cookieInputPlaceholder"),
-                    rows: 3,
-                    "onUpdate:modelValue": (val) => {
-                      cookieInput.value = String(val);
-                    },
-                  })
-                ),
-                h("div", { class: "yol-row-actions" }, [
-                  h(
-                    Button,
-                    {
-                      variant: "primary",
-                      loading: savingCookie.value,
-                      disabled: !cookieInput.value.trim(),
-                      onClick: saveCookie,
-                    },
-                    () => t("cookieSaveBtn")
-                  ),
+          activeTab.value === "general"
+            ? h("div", { class: "yol-dialog-body" }, [
+                h("div", { class: "yol-setting-row" }, [
+                  h("div", { class: "yol-setting-info" }, [
+                    h("div", { class: "yol-platform-name" }, t("refreshOnOpenLabel")),
+                    h("div", { class: "yol-hint" }, t("refreshOnOpenDesc")),
+                  ]),
+                  h(Switch, {
+                    checked: refreshOnOpen.value,
+                    label: t("refreshOnOpenLabel"),
+                    disabled: savingRefreshPref.value,
+                    onChange: (next) => void setRefreshOnOpenPref(next),
+                  }),
                 ]),
-              ]),
+                ctx.navigation && typeof ctx.navigation.openPluginSettings === "function"
+                  ? h(
+                      Button,
+                      { variant: "default", block: true, onClick: openHostPluginSettings },
+                      () => t("openHostSettingsBtn")
+                    )
+                  : null,
+              ])
+            : activeTab.value === "qr"
+              ? h("div", { class: "yol-qr-panel" }, [
+                  qrLoading.value
+                    ? h("div", { class: "yol-loading-center" }, [h(Loading)])
+                    : qrImg.value
+                      ? h("img", { class: "yol-qr-img", src: qrImg.value, alt: "Bilibili QR" })
+                      : null,
+                  qrStatus.value ? h("div", { class: "yol-qr-status" }, qrStatus.value) : null,
+                  h("p", { class: "yol-hint" }, t("qrTip")),
+                  h(Button, { variant: "default", size: "small", onClick: startQr }, () => t("qrRefresh")),
+                ])
+              : h("div", { class: "yol-dialog-body" }, [
+                  h("p", { class: "yol-hint" }, t("cookieHint")),
+                  h(
+                    "div",
+                    { class: "yol-platform-list" },
+                    authPlatforms.value.map((p) =>
+                      h("div", { key: p.platform, class: "yol-platform-row" }, [
+                        h("div", { class: "yol-platform-info" }, [
+                          h("div", { class: "yol-platform-name" }, platformLabel(p.platform)),
+                          h(
+                            "div",
+                            { class: "yol-platform-hint" },
+                            p.loggedIn
+                              ? p.accountHint || (p.fromSettings ? t("cookieConfiguredInSettings") : t("cookieLoggedIn"))
+                              : t("cookieNotLoggedIn")
+                          ),
+                        ]),
+                        p.loggedIn && !p.fromSettings
+                          ? h(
+                              Button,
+                              { variant: "danger", size: "small", onClick: () => clearCookie(p.platform) },
+                              () => t("cookieClearBtn")
+                            )
+                          : h(
+                              Tag,
+                              { type: p.loggedIn ? "success" : "default" },
+                              () => (p.loggedIn ? t("cookieLoggedIn") : t("cookieNotLoggedIn"))
+                            ),
+                      ])
+                    )
+                  ),
+                  h(FormItem, { label: t("cookieSelectPlatform") }, () =>
+                    h(Select, {
+                      modelValue: selectedPlatform.value,
+                      options: cookiePlatformOptions.value,
+                      "onUpdate:modelValue": (val) => {
+                        selectedPlatform.value = String(val);
+                      },
+                    })
+                  ),
+                  h(FormItem, { label: t("cookieInputLabel") }, () =>
+                    h(Textarea, {
+                      modelValue: cookieInput.value,
+                      placeholder: t("cookieInputPlaceholder"),
+                      rows: 3,
+                      "onUpdate:modelValue": (val) => {
+                        cookieInput.value = String(val);
+                      },
+                    })
+                  ),
+                  h("div", { class: "yol-row-actions" }, [
+                    h(
+                      Button,
+                      {
+                        variant: "primary",
+                        loading: savingCookie.value,
+                        disabled: !cookieInput.value.trim(),
+                        onClick: saveCookie,
+                      },
+                      () => t("cookieSaveBtn")
+                    ),
+                  ]),
+                ]),
         ]);
     },
   });
 
-  function openAuthDialog() {
-    ctx.ui.openDialog({
-      title: t("accountDialogTitle"),
-      component: AuthDialog,
+  function openSettingsDialog() {
+    const handle = ctx.ui.openDialog({
+      title: t("settingsDialogTitle"),
+      component: SettingsAndAccountDialog,
+      props: { onClose: () => handle.close() },
     });
   }
 
@@ -1058,15 +976,10 @@ export async function register(ctx) {
 
   const pageToolbarActions = computed(() => [
     {
-      label: t("actionDirect"),
-      tone: "primary",
-      onClick: openDirectPlayDialog,
-    },
-    {
-      label: t("actionAccount"),
+      label: t("actionSettings"),
       tone: "default",
       ...(loggedInCount.value > 0 ? { dot: "success" } : {}),
-      onClick: openAuthDialog,
+      onClick: openSettingsDialog,
     },
   ]);
 
@@ -1103,7 +1016,6 @@ export async function register(ctx) {
       const keyword = ref(cachedPageSnapshot ? cachedPageSnapshot.keyword : "");
       const selectedPlatform = ref(cachedPageSnapshot ? cachedPageSnapshot.platform : initialDefaultPlatform);
       const selectedCategory = ref(cachedPageSnapshot ? cachedPageSnapshot.category : "");
-      const selectedSort = ref(cachedPageSnapshot ? cachedPageSnapshot.sort : "hot");
       const items = ref(cachedPageSnapshot ? cachedPageSnapshot.items : []);
       const categoryOptions = ref(
         cachedPageSnapshot && cachedPageSnapshot.categories
@@ -1129,11 +1041,6 @@ export async function register(ctx) {
       let visibilityMutationObserver = null;
       let visibilityIntersectionObserver = null;
       let wasHidden = false;
-
-      const sortOptions = computed(() => [
-        { value: "hot", label: t("sortHot") },
-        { value: "platform", label: t("sortPlatform") },
-      ]);
 
       function findScrollParent(el) {
         if (!el || typeof window === "undefined" || typeof window.getComputedStyle !== "function") return null;
@@ -1197,7 +1104,6 @@ export async function register(ctx) {
           keyword: keyword.value,
           platform: selectedPlatform.value,
           category: selectedCategory.value,
-          sort: selectedSort.value,
           items: items.value.slice(),
           categories: categoryOptions.value.slice(),
           notice: notice.value,
@@ -1228,7 +1134,7 @@ export async function register(ctx) {
             keyword: keyword.value.trim(),
             platform: selectedPlatform.value || initialDefaultPlatform,
             category: selectedCategory.value || "",
-            sort: selectedSort.value || "hot",
+            sort: "hot",
             page: targetPage,
             pageSize: 24,
           });
@@ -1341,13 +1247,6 @@ export async function register(ctx) {
         reloadFromStart();
       }
 
-      function selectSort(val) {
-        const next = String(val);
-        if (selectedSort.value === next) return;
-        selectedSort.value = next;
-        reloadFromStart();
-      }
-
       function handleKeywordChange(val) {
         keyword.value = String(val);
         if (searchDebounceTimer !== null) {
@@ -1357,6 +1256,14 @@ export async function register(ctx) {
           searchDebounceTimer = null;
           reloadFromStart();
         }, 260);
+      }
+
+      function handleKeywordSubmit() {
+        if (searchDebounceTimer !== null) {
+          clearTimeout(searchDebounceTimer);
+          searchDebounceTimer = null;
+        }
+        reloadFromStart();
       }
 
       function handleKeywordClear() {
@@ -1496,55 +1403,86 @@ export async function register(ctx) {
         const collapsePlatform = isMob && orderedPagePlatforms.length >= 5;
         const collapseCategory = isMob && categoryOptions.value.length >= 5;
 
+        const searchSvg = h(
+          "svg",
+          {
+            class: "yol-search-icon",
+            viewBox: "0 0 16 16",
+            fill: "none",
+            "aria-hidden": "true",
+          },
+          [
+            h("circle", { cx: "7", cy: "7", r: "4.75", stroke: "currentColor", "stroke-width": "1.5" }),
+            h("path", { d: "M10.7 10.7L14 14", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round" }),
+          ]
+        );
+
+        const refreshSvg = h(
+          "svg",
+          {
+            class: ["yol-refresh-icon", loading.value && "yol-spin"],
+            viewBox: "0 0 16 16",
+            fill: "none",
+            "aria-hidden": "true",
+          },
+          [
+            h("path", {
+              d: "M13.2 8a5.2 5.2 0 1 1-1.35-3.5M13.2 3v2.6h-2.6",
+              stroke: "currentColor",
+              "stroke-width": "1.5",
+              "stroke-linecap": "round",
+              "stroke-linejoin": "round",
+            }),
+          ]
+        );
+
+        const searchPillEl = h("div", { class: ["yol-search-pill", isMob && "yol-search-pill-mobile"] }, [
+          searchSvg,
+          h("input", {
+            class: "yol-search-input",
+            type: "text",
+            inputmode: "search",
+            value: keyword.value,
+            placeholder: t("searchPlaceholder"),
+            onInput: (ev) => handleKeywordChange(ev && ev.target ? ev.target.value : ""),
+            onKeydown: (ev) => {
+              if (ev && ev.key === "Enter") handleKeywordSubmit();
+            },
+          }),
+          keyword.value
+            ? h(
+                "button",
+                {
+                  type: "button",
+                  class: "yol-search-clear",
+                  title: t("clearSearchLabel"),
+                  "aria-label": t("clearSearchLabel"),
+                  onClick: handleKeywordClear,
+                },
+                "×"
+              )
+            : null,
+        ]);
+
+        const refreshPillEl = h("div", { class: "yol-pills yol-action-pills" }, [
+          h(
+            "button",
+            {
+              type: "button",
+              class: ["yol-pill", "yol-pill-action", loading.value && "yol-pill-busy"],
+              disabled: loading.value,
+              title: t("actionRefresh"),
+              onClick: handleManualRefresh,
+            },
+            [refreshSvg, h("span", null, loading.value ? t("refreshingLabel") : t("actionRefresh"))]
+          ),
+        ]);
+
         return h("div", { ref: rootRef, class: ["yol-page-root", isMob && "yol-page-mobile"] }, [
           // Toolbar
           h("div", { class: "yol-toolbar" }, [
-            // Row 1: Search + Refresh button + Auto-refresh on open toggle
-            h("div", { class: "yol-toolbar-top" }, [
-              h("div", { class: ["yol-search-box", isMob && "yol-search-box-mobile"] }, [
-                h(Input, {
-                  modelValue: keyword.value,
-                  placeholder: t("searchPlaceholder"),
-                  clearable: true,
-                  "onUpdate:modelValue": handleKeywordChange,
-                  onClear: handleKeywordClear,
-                  onEnter: reloadFromStart,
-                }),
-              ]),
-              h("div", { class: "yol-refresh-controls" }, [
-                h(
-                  Button,
-                  {
-                    variant: "default",
-                    size: "small",
-                    loading: loading.value,
-                    disabled: loading.value,
-                    onClick: handleManualRefresh,
-                  },
-                  () => (loading.value ? t("refreshingLabel") : `↻ ${t("actionRefresh")}`)
-                ),
-                h(
-                  "div",
-                  {
-                    class: "yol-auto-refresh-toggle",
-                    onClick: () => void setRefreshOnOpenPref(!refreshOnOpen.value),
-                  },
-                  [
-                    h("span", { class: "yol-auto-refresh-label" }, t("refreshOnOpenLabel")),
-                    h(Switch, {
-                      checked: refreshOnOpen.value,
-                      label: t("refreshOnOpenLabel"),
-                      disabled: savingRefreshPref.value,
-                      onClick: (ev) => ev.stopPropagation(),
-                      onChange: (next) => void setRefreshOnOpenPref(next),
-                    }),
-                  ]
-                ),
-              ]),
-            ]),
-
-            // Row 2: Platform filter + Sort
-            h("div", { class: "yol-filter-row" }, [
+            // Row 1: Platform pills (left) + Search pill & Refresh pill (right-aligned, unified style)
+            h("div", { class: ["yol-filter-row", isMob && "yol-filter-row-wrap"] }, [
               h("div", { class: "yol-filter-left" }, [
                 !isMob ? h("span", { class: "yol-filter-label" }, t("filterPlatform")) : null,
                 collapsePlatform
@@ -1574,16 +1512,13 @@ export async function register(ctx) {
                       ),
                     ]),
               ]),
-              h("div", { class: "yol-sort-select" }, [
-                h(Select, {
-                  modelValue: selectedSort.value,
-                  options: sortOptions.value,
-                  "onUpdate:modelValue": selectSort,
-                }),
+              h("div", { class: ["yol-row-right", isMob && "yol-row-right-mobile"] }, [
+                searchPillEl,
+                refreshPillEl,
               ]),
             ]),
 
-            // Row 3: Dynamic Category filter
+            // Row 2: Dynamic Category pills
             showCategoryRow
               ? h("div", { class: "yol-filter-row" }, [
                   h("div", { class: "yol-filter-left" }, [
@@ -1623,7 +1558,7 @@ export async function register(ctx) {
                 ])
               : null,
 
-            // Notice banner (e.g. empty favorites hint)
+            // Notice banner (e.g. direct link resolved / empty favorites hint)
             notice.value ? h("div", { class: "yol-notice-bar" }, notice.value) : null,
           ]),
 
@@ -1636,9 +1571,15 @@ export async function register(ctx) {
                   h(Button, { size: "small", variant: "default", onClick: reloadFromStart }, () => t("retryLabel")),
                 ])
               : !items.value.length
-                ? h(EmptyState, { title: t("emptyRooms") }, () =>
-                    h(Button, { size: "small", variant: "default", onClick: openDirectPlayDialog }, () =>
-                      t("actionDirect")
+                ? h(EmptyState, { title: keyword.value.trim() ? t("emptySearch") : t("emptyRooms") }, () =>
+                    h(
+                      Button,
+                      {
+                        size: "small",
+                        variant: "default",
+                        onClick: keyword.value.trim() ? handleKeywordClear : handleManualRefresh,
+                      },
+                      () => (keyword.value.trim() ? t("clearSearchLabel") : t("actionRefresh"))
                     )
                   )
                 : h(

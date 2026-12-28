@@ -2,7 +2,7 @@
   "apiVersion": "2.0",
   "id": "lzc-movie-live",
   "name": "聚合直播",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "minAppVersion": "1.0.8",
   "author": "AXY520",
   "description": "虎牙、斗鱼、B站直播广场与搜索，支持抖音与小红书链接直达，点击调用本地播放器实时播放",
@@ -86,6 +86,30 @@
       "default": true,
       "frontendReadable": true,
       "description": "开启后每次打开或切回「聚合直播」页面自动拉取最新直播列表；关闭则保留上次列表，仅手动点击刷新时更新"
+    },
+    {
+      "key": "bilibiliCookie",
+      "label": "B站登录 Cookie",
+      "type": "password",
+      "secret": true,
+      "placeholder": "可选，粘贴完整 Cookie（含 SESSDATA）以解锁高画质",
+      "description": "用于解锁 B站 原画/蓝光等高画质直播流，留空则匿名观看（也可在页面右上角「设置」中扫码登录）"
+    },
+    {
+      "key": "douyuCookie",
+      "label": "斗鱼登录 Cookie",
+      "type": "password",
+      "secret": true,
+      "placeholder": "可选，粘贴完整 Cookie 以解锁原画/蓝光",
+      "description": "用于解锁斗鱼高画质直播流，留空则匿名观看"
+    },
+    {
+      "key": "huyaCookie",
+      "label": "虎牙登录 Cookie",
+      "type": "password",
+      "secret": true,
+      "placeholder": "可选，粘贴完整 Cookie 以解锁部分房间高画质",
+      "description": "用于解锁虎牙部分房间高画质直播流，留空则匿名观看"
     }
   ]
 }

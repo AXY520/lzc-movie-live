@@ -236,12 +236,26 @@ function normalizeCookieString(rawCookie) {
   return parts.join("; ");
 }
 
+const SETTING_COOKIE_KEYS = {
+  bilibili: "bilibiliCookie",
+  douyu: "douyuCookie",
+  huya: "huyaCookie",
+};
+
+function getSettingCookie(platform) {
+  const key = SETTING_COOKIE_KEYS[platform];
+  if (!key) return "";
+  return normalizeCookieString(getSetting(key, ""));
+}
+
 function getPlatformCookie(platform) {
   const store = loadAllCookies();
   const entry = store[platform];
-  if (!entry) return "";
-  if (typeof entry === "string") return entry;
-  return String(entry.cookie || "");
+  if (entry) {
+    const kvCookie = typeof entry === "string" ? entry : String(entry.cookie || "");
+    if (kvCookie) return kvCookie;
+  }
+  return getSettingCookie(platform);
 }
 
 function setPlatformCookie(platform, rawCookie, accountHint) {
@@ -298,16 +312,20 @@ function getAuthStatusPayload() {
   const store = loadAllCookies();
   const platforms = ALL_PLATFORM_IDS.map((pid) => {
     const entry = store[pid];
-    const cookie = typeof entry === "string" ? entry : String((entry && entry.cookie) || "");
+    const kvCookie = typeof entry === "string" ? entry : String((entry && entry.cookie) || "");
+    const settingCookie = getSettingCookie(pid);
+    const cookie = kvCookie || settingCookie;
+    const fromSettings = !kvCookie && Boolean(settingCookie);
     const loggedIn = Boolean(cookie);
     const hint =
-      (entry && typeof entry === "object" && entry.accountHint) ||
-      (loggedIn ? deriveCookieHint(pid, cookie) : "");
+      (!fromSettings && entry && typeof entry === "object" && entry.accountHint) ||
+      (loggedIn ? deriveCookieHint(pid, cookie) || (fromSettings ? "已在插件设置中配置" : "") : "");
     return {
       platform: pid,
       name: PLATFORMS[pid].name,
       fullName: PLATFORMS[pid].fullName,
       loggedIn,
+      fromSettings,
       accountHint: hint,
       updatedAt: (entry && typeof entry === "object" && entry.updatedAt) || 0,
     };
@@ -341,9 +359,179 @@ function isValidXhsRoomId(roomId) {
 }
 
 function extractFirstUrl(text) {
-  const m = String(text || "").match(/https?:\/\/[^\s"'<>]+/i);
-  if (!m) return "";
-  return m[0].replace(/[),.;!?，。；！？、\]）】》]+$/, "");
+  const s = String(text || "");
+  const m = s.match(/https?:\/\/[^\s"'<>]+/i);
+  if (m) return m[0].replace(/[),.;!?，。；！？、\]）】》]+$/, "");
+  const bare = s.match(
+    /(?:^|[\s(（【\[])((?:(?:live|www|m)\.)?(?:bilibili\.com|b23\.tv|huya\.com|douyu\.com|douyin\.com|iesdouyin\.com|xiaohongshu\.com|xhslink\.com)\/[^\s"'<>]+)/i
+  );
+  if (bare && bare[1]) {
+    return "https://" + bare[1].replace(/[),.;!?，。；！？、\]）】》]+$/, "");
+  }
+  return "";
+}
+
+function isDirectLinkOrPrefixedQuery(keyword) {
+  const s = String(keyword || "").trim();
+  if (!s) return false;
+  if (extractFirstUrl(s)) return true;
+  if (detectPlatformPrefix(s)) return true;
+  return false;
+}
+
+async function resolveDirectSearchRoom(keyword, platformHint, favIds) {
+  const parsed = await resolveLiveInput(
+    keyword,
+    PLATFORMS[platformHint] ? platformHint : undefined
+  );
+  if (!parsed.ok) {
+    return {
+      handled: true,
+      items: [],
+      hasMore: false,
+      notice: parsed.reason || "未能识别该直播间链接",
+    };
+  }
+  const resolved = await resolveStream({
+    platform: parsed.platform,
+    roomId: parsed.roomId,
+    roomUrl: parsed.roomUrl || canonicalRoomUrl(parsed.platform, parsed.roomId),
+    autoHighestQuality: false,
+    protocol: String(getSetting("streamProtocol", "flv")),
+  });
+  const finalRoomId = resolved.roomId || parsed.roomId;
+  const platName = PLATFORMS[parsed.platform] ? PLATFORMS[parsed.platform].name : parsed.platform;
+  const card = makeRoomCard(
+    parsed.platform,
+    finalRoomId,
+    resolved.title || `${platName}直播间 ${finalRoomId}`,
+    resolved.anchor || "",
+    resolved.cover || "",
+    resolved.category || "",
+    0,
+    {
+      live: Boolean(resolved.ok),
+      roomUrl: parsed.roomUrl || canonicalRoomUrl(parsed.platform, finalRoomId),
+      favorited: favIds.has(`${parsed.platform}:${finalRoomId}`),
+      directMatch: true,
+    }
+  );
+  const notice = resolved.ok
+    ? `已识别 ${platName} 直播间（${finalRoomId}），点击卡片即可播放`
+    : `已识别 ${platName} 直播间（${finalRoomId}）：${resolved.error || "当前未开播"}`;
+  return {
+    handled: true,
+    items: [card],
+    hasMore: false,
+    notice,
+  };
+}
+
+async function lookupNumericRoomIdMatches(roomId, platform, favIds) {
+  const rid = String(roomId || "").trim();
+  if (!/^\d{2,15}$/.test(rid)) return [];
+  const targets =
+    platform === "all"
+      ? PLAZA_PLATFORM_IDS
+      : PLAZA_PLATFORM_IDS.includes(platform)
+        ? [platform]
+        : [];
+  if (!targets.length) return [];
+
+  const reqs = targets.map((pid) => {
+    if (pid === "bilibili") {
+      return {
+        url: `https://api.live.bilibili.com/room/v1/Room/get_info?room_id=${encodeURIComponent(rid)}`,
+        headers: { "User-Agent": DESKTOP_UA, Referer: "https://live.bilibili.com/" },
+        timeoutMs: 5000,
+      };
+    }
+    if (pid === "huya") {
+      return {
+        url: `https://mp.huya.com/cache.php?m=Live&do=profileRoom&roomid=${encodeURIComponent(rid)}`,
+        headers: { "User-Agent": MOBILE_UA, Referer: "https://m.huya.com/" },
+        timeoutMs: 5000,
+      };
+    }
+    return {
+      url: `https://www.douyu.com/betard/${encodeURIComponent(rid)}`,
+      headers: { "User-Agent": DESKTOP_UA, Referer: `https://www.douyu.com/${rid}` },
+      timeoutMs: 5000,
+    };
+  });
+
+  const resList = await host.fetch(reqs);
+  const matches = [];
+  for (let i = 0; i < targets.length; i++) {
+    const pid = targets[i];
+    const res = resList[i];
+    if (!res || !res.ok) continue;
+    try {
+      const json = await res.json();
+      if (pid === "bilibili" && json && json.code === 0 && json.data && json.data.room_id) {
+        const d = json.data;
+        const isLive = Number(d.live_status) === 1;
+        if (isLive || platform === "bilibili") {
+          const finalId = String(d.room_id);
+          matches.push(
+            makeRoomCard("bilibili", finalId, d.title, "", d.user_cover || d.keyframe, d.area_name, d.online, {
+              live: isLive,
+              favorited: favIds.has(`bilibili:${finalId}`),
+              directMatch: true,
+            })
+          );
+        }
+      } else if (pid === "huya" && json && json.data && json.data.profileInfo) {
+        const d = json.data;
+        const isLive = String(d.liveStatus || "").toUpperCase() === "ON";
+        const finalId = String(d.profileInfo.profileRoom || rid);
+        if (isLive || platform === "huya") {
+          matches.push(
+            makeRoomCard(
+              "huya",
+              finalId,
+              (d.liveData && d.liveData.introduction) || "",
+              d.profileInfo.nick || "",
+              (d.liveData && d.liveData.screenshot) || d.profileInfo.avatar180 || "",
+              (d.liveData && d.liveData.gameFullName) || "",
+              (d.liveData && d.liveData.totalCount) || 0,
+              {
+                live: isLive,
+                favorited: favIds.has(`huya:${finalId}`),
+                directMatch: true,
+              }
+            )
+          );
+        }
+      } else if (pid === "douyu" && json && json.room && json.room.room_id) {
+        const r = json.room;
+        const isLive = Number(r.show_status) === 1 && Number(r.videoLoop) !== 1;
+        const finalId = String(r.room_id);
+        if (isLive || platform === "douyu") {
+          matches.push(
+            makeRoomCard(
+              "douyu",
+              finalId,
+              r.room_name || "",
+              r.nickname || "",
+              r.room_pic || "",
+              r.second_lvl_name || r.cate_name || "",
+              (r.room_biz_all && r.room_biz_all.hot) || 0,
+              {
+                live: isLive,
+                favorited: favIds.has(`douyu:${finalId}`),
+                directMatch: true,
+              }
+            )
+          );
+        }
+      }
+    } catch {
+      // Skip invalid room check
+    }
+  }
+  matches.sort((a, b) => Number(b.live) - Number(a.live) || (b.online || 0) - (a.online || 0));
+  return matches;
 }
 
 function detectPlatformPrefix(raw) {
@@ -3129,7 +3317,7 @@ const actions = {
           items: [],
           hasMore: false,
           categories: [],
-          notice: "暂无关注的主播，可在直播卡片右上角点击星标或通过「链接直达」添加关注。",
+          notice: "暂无关注的主播，可在直播卡片右上角点击星标，或在搜索框粘贴直播间链接找到主播后添加关注。",
         };
       }
       let items = await enrichFavoritesWithLiveStatus(favs);
@@ -3154,10 +3342,32 @@ const actions = {
     }
 
     if (keyword) {
-      const result = await searchAcrossPlatforms(platform, keyword, page);
-      const items = (result.rooms || []).map((r) => Object.assign({}, r, { favorited: favIds.has(r.id) }));
+      if (isDirectLinkOrPrefixedQuery(keyword)) {
+        if (page > 1) return { items: [], hasMore: false, categories: [] };
+        const direct = await resolveDirectSearchRoom(keyword, platform, favIds);
+        return {
+          items: direct.items,
+          hasMore: false,
+          categories: [],
+          notice: direct.notice || "",
+        };
+      }
+      const [directNumeric, result] = await Promise.all([
+        page === 1 && /^\d{2,15}$/.test(keyword)
+          ? lookupNumericRoomIdMatches(keyword, platform, favIds)
+          : Promise.resolve([]),
+        searchAcrossPlatforms(platform, keyword, page),
+      ]);
+      const searchItems = (result.rooms || []).map((r) => Object.assign({}, r, { favorited: favIds.has(r.id) }));
+      const seen = new Set();
+      const merged = [];
+      for (const it of directNumeric.concat(searchItems)) {
+        if (!it || !it.id || seen.has(it.id)) continue;
+        seen.add(it.id);
+        merged.push(it);
+      }
       return {
-        items,
+        items: merged,
         hasMore: Boolean(result.hasMore),
         categories: [],
       };
@@ -3183,9 +3393,27 @@ const actions = {
       return { items: [], hasMore: false };
     }
     const favIds = new Set(loadFavorites().map((f) => f.id));
-    const res = await searchAcrossPlatforms(platform, keyword, page);
+    if (isDirectLinkOrPrefixedQuery(keyword)) {
+      if (page > 1) return { items: [], hasMore: false };
+      const direct = await resolveDirectSearchRoom(keyword, platform, favIds);
+      return { items: direct.items, hasMore: false, notice: direct.notice || "" };
+    }
+    const [directNumeric, res] = await Promise.all([
+      page === 1 && /^\d{2,15}$/.test(keyword)
+        ? lookupNumericRoomIdMatches(keyword, platform, favIds)
+        : Promise.resolve([]),
+      searchAcrossPlatforms(platform, keyword, page),
+    ]);
+    const searchItems = (res.rooms || []).map((r) => Object.assign({}, r, { favorited: favIds.has(r.id) }));
+    const seen = new Set();
+    const merged = [];
+    for (const it of directNumeric.concat(searchItems)) {
+      if (!it || !it.id || seen.has(it.id)) continue;
+      seen.add(it.id);
+      merged.push(it);
+    }
     return {
-      items: (res.rooms || []).map((r) => Object.assign({}, r, { favorited: favIds.has(r.id) })),
+      items: merged,
       hasMore: Boolean(res.hasMore),
     };
   },

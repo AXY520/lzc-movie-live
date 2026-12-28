@@ -32,6 +32,9 @@ const KV_USER_PREFS = "prefs:v1";
 const KV_BILI_WBI = "cache:bili-wbi:v1";
 const KV_BILI_SEARCH_COOKIE = "cache:bili-search-cookie:v1";
 const KV_DOUYIN_TTWID = "cache:douyin-ttwid:v1";
+const KV_CAT_BILI = "cache:cat-bili:v1";
+const KV_CAT_HUYA = "cache:cat-huya:v1";
+const KV_CAT_DOUYU = "cache:cat-douyu:v1";
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -1915,6 +1918,309 @@ async function resolveStream(req) {
 
 // ==================== Plaza & Search (Bilibili / Huya / Douyu) ====================
 
+// Verified cross-platform category definitions for "All Platforms" mode.
+// Every tab queries real upstream paginated category endpoints instead of filtering page 1.
+const ALL_PLATFORM_CATEGORIES = [
+  { value: "lol", label: "英雄联盟", b: { p: 2, a: 86 }, h: 1, d: { t: 2, id: 1 } },
+  { value: "wzry", label: "王者荣耀", b: { p: 3, a: 35 }, h: 2336, d: { t: 2, id: 181 } },
+  { value: "valorant", label: "无畏契约", b: { p: 2, a: 329 }, h: 5937, d: { t: 2, id: 1554 } },
+  { value: "delta", label: "三角洲行动", b: { p: 2, a: 878 }, h: 9449, d: { t: 2, id: 4133 } },
+  { value: "hpjy", label: "和平精英", b: { p: 3, a: 256 }, h: 3203, d: { t: 2, id: 350 } },
+  { value: "console", label: "主机游戏", b: { p: 6, a: 236 }, h: 100032, d: { t: 2, id: 19 } },
+  { value: "tft", label: "云顶之弈", b: { p: 2, a: 260 }, h: 5485, d: { t: 2, id: 917 } },
+  { value: "jcc", label: "金铲铲之战", b: { p: 3, a: 514 }, h: 7185, d: { t: 2, id: 2556 } },
+  { value: "cs2", label: "CS2", b: { p: 2, a: 89 }, h: 862, d: { t: 2, id: 6 } },
+  { value: "dota2", label: "DOTA2", b: { p: 2, a: 92 }, h: 7, d: { t: 2, id: 3 } },
+  { value: "cf", label: "穿越火线", b: { p: 2, a: 88 }, h: 4, d: { t: 2, id: 33 } },
+  { value: "hs", label: "炉石传说", b: { p: 2, a: 91 }, h: 393, d: { t: 2, id: 2 } },
+  { value: "mc", label: "我的世界", b: { p: 6, a: 216 }, h: 1732, d: { t: 2, id: 44 } },
+  { value: "apex", label: "APEX", b: { p: 2, a: 240 }, h: 5011, d: { t: 2, id: 651 } },
+  { value: "outdoor", label: "户外", b: { p: 10, a: 368 }, h: 2165, d: { t: 2, id: 124 } },
+  { value: "beauty", label: "颜值", b: { p: 1, a: 145 }, h: 2168, d: { t: 1, id: 8 } },
+  { value: "watch", label: "一起看", h: 2135, d: { t: 2, id: 208 } },
+  { value: "xingxiu", label: "星秀", h: 1663, d: { t: 2, id: 1008 } },
+  { value: "dating", label: "交友", b: { p: 14, a: 818 }, h: 4079, d: { t: 2, id: 1221 } },
+  { value: "ent", label: "娱乐", b: { p: 1, a: 0 }, h: 100022, d: { t: 1, id: 2 } },
+  { value: "vtuber", label: "虚拟主播", b: { p: 9, a: 0 }, h: 6055 },
+  { value: "acg", label: "二次元", b: { p: 1, a: 530 }, h: 2633, d: { t: 2, id: 174 } },
+  { value: "sports", label: "体育", b: { p: 10, a: 628 }, h: 2356, d: { t: 2, id: 517 } },
+];
+
+const FALLBACK_BILI_CATEGORIES = [
+  { value: "b:2_0", label: "网游" },
+  { value: "b:3_0", label: "手游" },
+  { value: "b:6_0", label: "单机游戏" },
+  { value: "b:9_0", label: "虚拟主播" },
+  { value: "b:1_0", label: "娱乐" },
+  { value: "b:5_0", label: "电台" },
+  { value: "b:10_0", label: "生活" },
+  { value: "b:2_86", label: "英雄联盟" },
+  { value: "b:3_35", label: "王者荣耀" },
+  { value: "b:2_329", label: "无畏契约" },
+  { value: "b:2_878", label: "三角洲行动" },
+  { value: "b:2_89", label: "CS2" },
+  { value: "b:6_236", label: "主机游戏" },
+  { value: "b:1_145", label: "颜值" },
+  { value: "b:10_368", label: "户外" },
+  { value: "b:1_21", label: "唱见" },
+  { value: "b:6_216", label: "我的世界" },
+  { value: "b:2_92", label: "DOTA2" },
+];
+
+const FALLBACK_HUYA_CATEGORIES = [
+  { value: "h:1", label: "英雄联盟" },
+  { value: "h:2336", label: "王者荣耀" },
+  { value: "h:100032", label: "主机游戏" },
+  { value: "h:2135", label: "一起看" },
+  { value: "h:1663", label: "星秀" },
+  { value: "h:100022", label: "娱乐" },
+  { value: "h:3203", label: "和平精英" },
+  { value: "h:9449", label: "三角洲行动" },
+  { value: "h:5485", label: "云顶之弈" },
+  { value: "h:2165", label: "户外" },
+  { value: "h:5937", label: "无畏契约" },
+  { value: "h:4079", label: "交友" },
+  { value: "h:2356", label: "体育" },
+  { value: "h:1732", label: "我的世界" },
+  { value: "h:4", label: "穿越火线" },
+  { value: "h:862", label: "CS2" },
+  { value: "h:7185", label: "金铲铲之战" },
+  { value: "h:2168", label: "颜值" },
+];
+
+const FALLBACK_DOUYU_CATEGORIES = [
+  { value: "d:2_1", label: "英雄联盟" },
+  { value: "d:2_181", label: "王者荣耀" },
+  { value: "d:2_350", label: "和平精英" },
+  { value: "d:2_19", label: "主机游戏" },
+  { value: "d:2_4133", label: "三角洲行动" },
+  { value: "d:2_1554", label: "无畏契约" },
+  { value: "d:2_6", label: "CS2" },
+  { value: "d:2_3", label: "DOTA2" },
+  { value: "d:2_2", label: "炉石传说" },
+  { value: "d:2_33", label: "穿越火线" },
+  { value: "d:2_917", label: "云顶之弈" },
+  { value: "d:2_124", label: "户外" },
+  { value: "d:1_8", label: "颜值" },
+  { value: "d:2_208", label: "一起看" },
+  { value: "d:2_1008", label: "星秀" },
+  { value: "d:2_174", label: "二次元" },
+  { value: "d:1_1", label: "网游竞技" },
+  { value: "d:1_9", label: "手游休闲" },
+  { value: "d:1_15", label: "单机热游" },
+  { value: "d:1_2", label: "娱乐天地" },
+];
+
+async function getBilibiliCategories() {
+  const cached = kvGet(KV_CAT_BILI, null);
+  if (Array.isArray(cached) && cached.length) return cached;
+  try {
+    const json = await fetchJson("https://api.live.bilibili.com/room/v1/Area/getList?show_pinyin=1", {
+      headers: { "User-Agent": DESKTOP_UA, Referer: "https://live.bilibili.com/" },
+      timeoutMs: 8000,
+    });
+    const parents = (json && json.code === 0 && Array.isArray(json.data) && json.data) || [];
+    if (!parents.length) return FALLBACK_BILI_CATEGORIES;
+
+    const out = [];
+    const seen = new Set();
+    const add = (value, label) => {
+      const lbl = String(label || "").trim();
+      if (!value || !lbl || seen.has(value) || seen.has(`lbl:${lbl}`)) return;
+      seen.add(value);
+      seen.add(`lbl:${lbl}`);
+      out.push({ value, label: lbl });
+    };
+
+    // Parent areas first (each has rich paginated rooms across all its sub-areas)
+    const preferredParentIds = [2, 3, 6, 9, 1, 5, 10, 11, 13];
+    const parentById = new Map();
+    for (const p of parents) parentById.set(Number(p.id), p);
+    for (const pid of preferredParentIds) {
+      const p = parentById.get(pid);
+      if (p && p.name) add(`b:${pid}_0`, p.name);
+    }
+    // Top popular sub-areas across main parents
+    const hotSubNames = [
+      "英雄联盟", "王者荣耀", "无畏契约", "三角洲行动", "和平精英", "主机游戏",
+      "CS2", "DOTA2", "lol云顶之弈", "金铲铲之战", "我的世界", "颜值", "户外", "唱见", "舞见", "APEX英雄",
+    ];
+    const subByName = new Map();
+    for (const p of parents) {
+      for (const s of p.list || []) {
+        if (s && s.name && s.id && s.parent_id && !subByName.has(s.name)) {
+          subByName.set(s.name, { pid: s.parent_id, id: s.id, name: s.name });
+        }
+      }
+    }
+    for (const name of hotSubNames) {
+      const hit = subByName.get(name);
+      if (hit) add(`b:${hit.pid}_${hit.id}`, hit.name);
+    }
+    // Fill remaining slots up to 24 with top sub-areas from major parents
+    for (const pid of [2, 3, 6, 1, 9]) {
+      const p = parentById.get(pid);
+      if (!p || !Array.isArray(p.list)) continue;
+      for (const s of p.list.slice(0, 4)) {
+        if (out.length >= 24) break;
+        if (s && s.id && s.name) add(`b:${pid}_${s.id}`, s.name);
+      }
+      if (out.length >= 24) break;
+    }
+    if (out.length) {
+      try { kvSet(KV_CAT_BILI, out, 1800); } catch { /* ignore */ }
+      return out;
+    }
+  } catch {
+    // Fallback below
+  }
+  return FALLBACK_BILI_CATEGORIES;
+}
+
+async function getHuyaCategories() {
+  const cached = kvGet(KV_CAT_HUYA, null);
+  if (Array.isArray(cached) && cached.length) return cached;
+  try {
+    const bussTypes = [1, 2, 3, 8];
+    const resList = await host.fetch(
+      bussTypes.map((bt) => ({
+        url: `https://live.cdn.huya.com/liveconfig/game/bussLive?bussType=${bt}`,
+        headers: { "User-Agent": DESKTOP_UA, Referer: "https://www.huya.com/" },
+        timeoutMs: 8000,
+      }))
+    );
+    const byGid = new Map();
+    for (const res of resList) {
+      if (!res || !res.ok) continue;
+      try {
+        const json = await res.json();
+        const rows = (json && Array.isArray(json.data) && json.data) || [];
+        for (const row of rows) {
+          const gid = Number(row && row.gid);
+          const name = String((row && row.gameFullName) || "").trim();
+          const profileNum = Number((row && row.profileNum) || 0);
+          const totalCount = Number((row && row.totalCount) || 0);
+          if (!gid || !name || profileNum <= 0) continue;
+          const prev = byGid.get(gid);
+          if (!prev || totalCount > prev.totalCount) {
+            byGid.set(gid, { gid, name, totalCount, profileNum });
+          }
+        }
+      } catch {
+        // Skip failed bussType
+      }
+    }
+    const sorted = Array.from(byGid.values())
+      .sort((a, b) => b.totalCount - a.totalCount)
+      .slice(0, 24)
+      .map((item) => ({ value: `h:${item.gid}`, label: item.name }));
+    if (sorted.length) {
+      try { kvSet(KV_CAT_HUYA, sorted, 1800); } catch { /* ignore */ }
+      return sorted;
+    }
+  } catch {
+    // Fallback below
+  }
+  return FALLBACK_HUYA_CATEGORIES;
+}
+
+async function getDouyuCategories() {
+  const cached = kvGet(KV_CAT_DOUYU, null);
+  if (Array.isArray(cached) && cached.length) return cached;
+  try {
+    const [hotRes, allRes] = await host.fetch([
+      {
+        url: "https://www.douyu.com/japi/weblist/apinc/header/cate",
+        headers: { "User-Agent": DESKTOP_UA, Referer: "https://www.douyu.com/" },
+        timeoutMs: 8000,
+      },
+      {
+        url: "https://m.douyu.com/api/cate/list",
+        headers: { "User-Agent": DESKTOP_UA, Referer: "https://m.douyu.com/" },
+        timeoutMs: 8000,
+      },
+    ]);
+
+    const out = [];
+    const seen = new Set();
+    const add = (value, label) => {
+      const lbl = String(label || "").trim();
+      if (!value || !lbl || seen.has(value) || seen.has(`lbl:${lbl}`)) return;
+      seen.add(value);
+      seen.add(`lbl:${lbl}`);
+      out.push({ value, label: lbl });
+    };
+
+    // Official hot categories from Douyu header
+    if (hotRes && hotRes.ok) {
+      try {
+        const hj = await hotRes.json();
+        const groups = (hj && hj.data && Array.isArray(hj.data.cateList) && hj.data.cateList) || [];
+        for (const g of groups) {
+          for (const item of g.list || []) {
+            if (item && item.tagId && item.name) {
+              add(`d:2_${item.tagId}`, item.name);
+            }
+          }
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    // Major parent categories + popular sub-categories from m.douyu.com
+    if (allRes && allRes.ok) {
+      try {
+        const aj = await allRes.json();
+        const c2 = (aj && aj.data && Array.isArray(aj.data.cate2Info) && aj.data.cate2Info) || [];
+        const c1 = (aj && aj.data && Array.isArray(aj.data.cate1Info) && aj.data.cate1Info) || [];
+        const priorityNames = [
+          "英雄联盟", "王者荣耀", "和平精英", "主机游戏", "三角洲行动", "无畏契约",
+          "CS2", "DOTA2", "炉石传说", "穿越火线", "lol云顶之弈", "金铲铲之战",
+          "户外", "颜值", "一起看", "星秀", "二次元", "交友", "我的世界",
+        ];
+        const byName = new Map();
+        for (const x of c2) {
+          if (x && x.cate2Name && x.cate2Id && !byName.has(x.cate2Name)) {
+            byName.set(x.cate2Name, x.cate2Id);
+          }
+        }
+        for (const name of priorityNames) {
+          if (out.length >= 20) break;
+          const id = byName.get(name);
+          if (id) add(`d:2_${id}`, name);
+        }
+        for (const p of c1) {
+          if (out.length >= 24) break;
+          if (p && p.cate1Id && p.cate1Name && [1, 9, 15, 2, 8].includes(Number(p.cate1Id))) {
+            add(`d:1_${p.cate1Id}`, p.cate1Name);
+          }
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    if (out.length) {
+      try { kvSet(KV_CAT_DOUYU, out, 1800); } catch { /* ignore */ }
+      return out;
+    }
+  } catch {
+    // Fallback below
+  }
+  return FALLBACK_DOUYU_CATEGORIES;
+}
+
+async function getPlatformCategories(platform) {
+  if (platform === "all") {
+    return ALL_PLATFORM_CATEGORIES.map((c) => ({ value: c.value, label: c.label }));
+  }
+  if (platform === "bilibili") return await getBilibiliCategories();
+  if (platform === "huya") return await getHuyaCategories();
+  if (platform === "douyu") return await getDouyuCategories();
+  return [];
+}
+
 function parseBilibiliRoomsJson(json) {
   if (!json || json.code !== 0) return { rooms: [], hasMore: false };
   const rows = Array.isArray(json.data) ? json.data : Object.values(json.data || {});
@@ -1922,13 +2228,13 @@ function parseBilibiliRoomsJson(json) {
     rooms: rows
       .filter((r) => r && r.roomid)
       .map((r) => makeRoomCard("bilibili", r.roomid, r.title, r.uname, r.user_cover || r.cover, r.area_name, r.online)),
-    hasMore: rows.length >= 20,
+    hasMore: rows.length >= 16,
   };
 }
 
-function parseHuyaRoomsJson(json) {
+function parseHuyaRoomsJson(json, reqPage) {
   const rows = (json && json.data && Array.isArray(json.data.datas) && json.data.datas) || [];
-  const page = Number((json && json.data && json.data.page) || 1);
+  const page = Number((json && json.data && json.data.page) || reqPage || 1);
   const totalPage = Number((json && json.data && json.data.totalPage) || 1);
   return {
     rooms: rows
@@ -1944,14 +2250,14 @@ function parseHuyaRoomsJson(json) {
           r.totalCount
         )
       ),
-    hasMore: page < totalPage,
+    hasMore: rows.length > 0 && page < totalPage,
   };
 }
 
-function parseDouyuRoomsJson(json) {
+function parseDouyuRoomsJson(json, reqPage) {
   const rows = (json && json.data && Array.isArray(json.data.rl) && json.data.rl) || [];
   const pgcnt = Number((json && json.data && json.data.pgcnt) || 1);
-  const curPage = Number((json && json.data && json.data.nowPage) || 1);
+  const curPage = Math.max(1, Number((json && json.data && json.data.nowPage) || reqPage || 1));
   return {
     rooms: rows
       .filter((r) => r && r.rid)
@@ -1970,60 +2276,128 @@ function parseDouyuRoomsJson(json) {
   };
 }
 
-function buildPlazaRequest(platform, page) {
+function parseSinglePlatformCategorySpec(platform, category) {
+  const raw = String(category || "").trim();
+  if (!raw) return null;
+  if (platform === "bilibili") {
+    const m = raw.match(/^b:(\d+)_(\d+)$/);
+    if (m) return { p: Number(m[1]), a: Number(m[2]) };
+  } else if (platform === "huya") {
+    const m = raw.match(/^h:(\d+)$/);
+    if (m) return Number(m[1]);
+  } else if (platform === "douyu") {
+    const m = raw.match(/^d:([12])_(\d+)$/);
+    if (m) return { t: Number(m[1]), id: Number(m[2]) };
+  }
+  return null;
+}
+
+function buildPlazaRequest(platform, page, catSpec) {
   const safePage = Math.max(1, Math.min(50, Number(page) || 1));
   if (platform === "bilibili") {
+    const parentId = catSpec && Number.isFinite(catSpec.p) ? catSpec.p : 0;
+    const areaId = catSpec && Number.isFinite(catSpec.a) ? catSpec.a : 0;
     return {
-      url: `https://api.live.bilibili.com/room/v1/Area/getRoomList?platform=web&parent_area_id=0&area_id=0&sort_type=online&page=${safePage}&page_size=24`,
+      url: `https://api.live.bilibili.com/room/v1/Area/getRoomList?platform=web&parent_area_id=${parentId}&area_id=${areaId}&sort_type=online&page=${safePage}&page_size=24`,
       headers: { "User-Agent": DESKTOP_UA, Referer: "https://live.bilibili.com/" },
       timeoutMs: 10000,
     };
   }
   if (platform === "huya") {
+    const gidParam = catSpec ? `&gameId=${encodeURIComponent(String(catSpec))}` : "";
     return {
-      url: `https://www.huya.com/cache.php?m=LiveList&do=getLiveListByPage&tagAll=0&page=${safePage}`,
+      url: `https://www.huya.com/cache.php?m=LiveList&do=getLiveListByPage${gidParam}&tagAll=0&page=${safePage}`,
       headers: { "User-Agent": DESKTOP_UA, Referer: "https://www.huya.com/" },
       timeoutMs: 10000,
     };
   }
+  const dirKey = catSpec && catSpec.t && catSpec.id ? `${catSpec.t}_${catSpec.id}` : "0_0";
   return {
-    url: `https://www.douyu.com/gapi/rkc/directory/2_1/${safePage}`,
+    url: `https://www.douyu.com/gapi/rkc/directory/mixList/${dirKey}/${safePage}`,
     headers: { "User-Agent": DESKTOP_UA, Referer: "https://www.douyu.com/" },
     timeoutMs: 10000,
   };
 }
 
-function parsePlazaResponse(platform, json) {
+function parsePlazaResponse(platform, json, reqPage) {
   if (platform === "bilibili") return parseBilibiliRoomsJson(json);
-  if (platform === "huya") return parseHuyaRoomsJson(json);
-  if (platform === "douyu") return parseDouyuRoomsJson(json);
+  if (platform === "huya") return parseHuyaRoomsJson(json, reqPage);
+  if (platform === "douyu") return parseDouyuRoomsJson(json, reqPage);
   return { rooms: [], hasMore: false };
 }
 
-async function fetchPlazaRooms(platform, page, sort) {
+function computeUpstreamSlice(platform, uiPage, sliceSize) {
+  const upPageSize = platform === "bilibili" ? 24 : 120;
+  const safeUiPage = Math.max(1, Number(uiPage) || 1);
+  const globalStart = (safeUiPage - 1) * sliceSize;
+  return {
+    upPage: Math.floor(globalStart / upPageSize) + 1,
+    offset: globalStart % upPageSize,
+  };
+}
+
+function sliceUpstreamResult(parsed, offset, sliceSize) {
+  const rows = parsed.rooms || [];
+  const chunk = rows.slice(offset, offset + sliceSize);
+  const hasMore = offset + sliceSize < rows.length || (rows.length > 0 && Boolean(parsed.hasMore));
+  return { rooms: chunk, hasMore };
+}
+
+async function fetchPlazaRooms(platform, uiPage, sort, category) {
+  const safeUiPage = Math.max(1, Number(uiPage) || 1);
+
   if (platform === "all") {
-    const reqs = PLAZA_PLATFORM_IDS.map((p) => buildPlazaRequest(p, page));
-    const responses = await host.fetch(reqs);
+    let targets = [];
+    const catKey = String(category || "").trim();
+    if (!catKey) {
+      targets = PLAZA_PLATFORM_IDS.map((pid) => ({ pid, catSpec: null }));
+    } else {
+      const catDef = ALL_PLATFORM_CATEGORIES.find((c) => c.value === catKey || c.label === catKey);
+      if (catDef) {
+        if (catDef.b) targets.push({ pid: "bilibili", catSpec: catDef.b });
+        if (catDef.h) targets.push({ pid: "huya", catSpec: catDef.h });
+        if (catDef.d) targets.push({ pid: "douyu", catSpec: catDef.d });
+      } else {
+        targets = PLAZA_PLATFORM_IDS.map((pid) => ({ pid, catSpec: null }));
+      }
+    }
+
+    // 12 and 24 both divide Bilibili(24), Huya(120), and Douyu(120) evenly so no room is skipped.
+    const sliceSize = targets.length >= 2 ? 12 : 24;
+    const plan = targets.map((t) => {
+      const sl = computeUpstreamSlice(t.pid, safeUiPage, sliceSize);
+      return {
+        pid: t.pid,
+        catSpec: t.catSpec,
+        upPage: sl.upPage,
+        offset: sl.offset,
+        req: buildPlazaRequest(t.pid, sl.upPage, t.catSpec),
+      };
+    });
+
+    const responses = await host.fetch(plan.map((p) => p.req));
     const perPlatform = [];
     let anyMore = false;
-    for (let i = 0; i < PLAZA_PLATFORM_IDS.length; i++) {
-      const pid = PLAZA_PLATFORM_IDS[i];
+
+    for (let i = 0; i < plan.length; i++) {
+      const item = plan[i];
       const res = responses[i];
       if (!res || !res.ok) continue;
       try {
         const json = await res.json();
-        const parsed = parsePlazaResponse(pid, json);
-        if (parsed.hasMore) anyMore = true;
-        perPlatform.push(parsed.rooms.slice(0, 12));
+        const parsed = parsePlazaResponse(item.pid, json, item.upPage);
+        const sliced = sliceUpstreamResult(parsed, item.offset, sliceSize);
+        if (sliced.hasMore) anyMore = true;
+        if (sliced.rooms.length) perPlatform.push(sliced.rooms);
       } catch {
         // Skip failed platform
       }
     }
+
     let merged = [];
     if (sort === "platform") {
       for (const list of perPlatform) merged = merged.concat(list);
     } else {
-      // Interleave top rooms across platforms so homepage/plaza feels balanced
       const maxLen = perPlatform.reduce((m, l) => Math.max(m, l.length), 0);
       for (let idx = 0; idx < maxLen; idx++) {
         for (const list of perPlatform) {
@@ -2031,12 +2405,33 @@ async function fetchPlazaRooms(platform, page, sort) {
         }
       }
     }
-    return { rooms: merged, hasMore: anyMore };
+
+    const seen = new Set();
+    const deduped = [];
+    for (const room of merged) {
+      if (!room || !room.id || seen.has(room.id)) continue;
+      seen.add(room.id);
+      deduped.push(room);
+    }
+    return { rooms: deduped, hasMore: anyMore };
   }
 
-  const req = buildPlazaRequest(platform, page);
+  const catSpec = parseSinglePlatformCategorySpec(platform, category);
+  const sliceSize = 24;
+  const sl = computeUpstreamSlice(platform, safeUiPage, sliceSize);
+  const req = buildPlazaRequest(platform, sl.upPage, catSpec);
   const json = await fetchJson(req.url, { headers: req.headers, timeoutMs: req.timeoutMs });
-  return parsePlazaResponse(platform, json);
+  const parsed = parsePlazaResponse(platform, json, sl.upPage);
+  const sliced = sliceUpstreamResult(parsed, sl.offset, sliceSize);
+
+  // Guard against slightly short upstream pages (e.g. 95 rooms on a 120-size page while pgcnt > upPage)
+  if (!sliced.rooms.length && parsed.rooms.length > 0 && parsed.hasMore && sl.offset >= parsed.rooms.length) {
+    const nextReq = buildPlazaRequest(platform, sl.upPage + 1, catSpec);
+    const nextJson = await fetchJson(nextReq.url, { headers: nextReq.headers, timeoutMs: nextReq.timeoutMs });
+    const nextParsed = parsePlazaResponse(platform, nextJson, sl.upPage + 1);
+    return sliceUpstreamResult(nextParsed, 0, sliceSize);
+  }
+  return sliced;
 }
 
 async function getBilibiliSearchCookie(force) {
@@ -2758,23 +3153,23 @@ const actions = {
       };
     }
 
-    let result;
     if (keyword) {
-      result = await searchAcrossPlatforms(platform, keyword, page);
-    } else {
-      result = await fetchPlazaRooms(platform, page, sort);
+      const result = await searchAcrossPlatforms(platform, keyword, page);
+      const items = (result.rooms || []).map((r) => Object.assign({}, r, { favorited: favIds.has(r.id) }));
+      return {
+        items,
+        hasMore: Boolean(result.hasMore),
+        categories: [],
+      };
     }
 
-    let items = (result.rooms || []).map((r) => Object.assign({}, r, { favorited: favIds.has(r.id) }));
-    const categories = buildCategoryList(items);
-
-    if (category && categories.some((c) => c.value === category)) {
-      items = items.filter((r) => r.category === category);
-    }
+    const categories = page <= 1 ? await getPlatformCategories(platform) : [];
+    const result = await fetchPlazaRooms(platform, page, sort, category);
+    const items = (result.rooms || []).map((r) => Object.assign({}, r, { favorited: favIds.has(r.id) }));
 
     return {
       items,
-      hasMore: Boolean(result.hasMore) && !category,
+      hasMore: Boolean(result.hasMore),
       categories,
     };
   },

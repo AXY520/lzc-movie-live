@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, defineComponent, h, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 const TRANSLATIONS = {
   zh: {
@@ -43,6 +43,7 @@ const TRANSLATIONS = {
     refreshOnOpenDisabledToast: "已关闭每次打开自动刷新",
     retryLabel: "重试",
     loadMoreLabel: "加载更多",
+    allLoadedLabel: "已加载全部",
     loadFailed: "加载失败",
     emptyRooms: "当前没有找到开播中的直播间",
     emptySearch: "未搜索到正在开播的直播间",
@@ -132,6 +133,7 @@ const TRANSLATIONS = {
     refreshOnOpenDisabledToast: "Auto-refresh on open disabled",
     retryLabel: "Retry",
     loadMoreLabel: "Load More",
+    allLoadedLabel: "All rooms loaded",
     loadFailed: "Failed to load",
     emptyRooms: "No live rooms available right now",
     emptySearch: "No live rooms matched your search",
@@ -1120,6 +1122,10 @@ export async function register(ctx) {
       let lastFetchAt = cachedPageSnapshot ? cachedPageSnapshot.fetchedAt : 0;
       let searchDebounceTimer = null;
       let scrollObserver = null;
+      let scrollParentEl = null;
+      let scrollListenerTarget = null;
+      let autoTopUpCount = 0;
+      let emptyAppendStreak = 0;
       let visibilityMutationObserver = null;
       let visibilityIntersectionObserver = null;
       let wasHidden = false;
@@ -1128,6 +1134,63 @@ export async function register(ctx) {
         { value: "hot", label: t("sortHot") },
         { value: "platform", label: t("sortPlatform") },
       ]);
+
+      function findScrollParent(el) {
+        if (!el || typeof window === "undefined" || typeof window.getComputedStyle !== "function") return null;
+        let cur = el.parentElement;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const style = window.getComputedStyle(cur);
+          const oy = style.overflowY;
+          if (oy === "auto" || oy === "scroll" || oy === "overlay") {
+            return cur;
+          }
+          cur = cur.parentElement;
+        }
+        return null;
+      }
+
+      function isNearScrollBottom() {
+        if (typeof window === "undefined") return false;
+        const scroller = scrollParentEl || findScrollParent(rootRef.value);
+        if (scroller) {
+          return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 360;
+        }
+        if (sentinelRef.value && typeof sentinelRef.value.getBoundingClientRect === "function") {
+          const rect = sentinelRef.value.getBoundingClientRect();
+          return rect.top <= (window.innerHeight || 900) + 320;
+        }
+        return false;
+      }
+
+      function isContentShorterThanViewport() {
+        if (typeof window === "undefined") return false;
+        const scroller = scrollParentEl || findScrollParent(rootRef.value);
+        if (scroller) {
+          return scroller.scrollHeight <= scroller.clientHeight + 240;
+        }
+        return false;
+      }
+
+      function handleScrollCheck() {
+        if (loading.value || loadingMore.value || !hasMore.value || moreErrorText.value) return;
+        if (isNearScrollBottom()) {
+          autoTopUpCount = 0;
+          void fetchRooms(true);
+        }
+      }
+
+      function handlePillsWheel(ev) {
+        const el = ev && ev.currentTarget;
+        if (!el || el.scrollWidth <= el.clientWidth + 1) return;
+        const delta = Math.abs(ev.deltaY) >= Math.abs(ev.deltaX) ? ev.deltaY : ev.deltaX;
+        if (!delta) return;
+        const atStart = el.scrollLeft <= 0 && delta < 0;
+        const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 && delta > 0;
+        if (!atStart && !atEnd) {
+          ev.preventDefault();
+          el.scrollLeft += delta;
+        }
+      }
 
       function persistSnapshot() {
         cachedPageSnapshot = {
@@ -1155,8 +1218,11 @@ export async function register(ctx) {
           loading.value = true;
           errorText.value = "";
           moreErrorText.value = "";
+          autoTopUpCount = 0;
+          emptyAppendStreak = 0;
         }
 
+        let addedCount = 0;
         try {
           const res = await ctx.plugin.invoke("listRooms", {
             keyword: keyword.value.trim(),
@@ -1168,7 +1234,17 @@ export async function register(ctx) {
           });
           if (seq !== requestSeq) return;
           const incoming = Array.isArray(res && res.items) ? res.items : [];
-          items.value = append ? items.value.concat(incoming) : incoming;
+          if (append) {
+            const seen = new Set(items.value.map((it) => it && it.id));
+            const uniqueNew = incoming.filter((it) => it && it.id && !seen.has(it.id));
+            addedCount = uniqueNew.length;
+            if (uniqueNew.length) {
+              items.value = items.value.concat(uniqueNew);
+            }
+          } else {
+            addedCount = incoming.length;
+            items.value = incoming;
+          }
           hasMore.value = Boolean(res && res.hasMore);
           nextPage = targetPage + 1;
           lastFetchAt = Date.now();
@@ -1179,10 +1255,8 @@ export async function register(ctx) {
               selectedCategory.value = "";
             }
             notice.value = typeof (res && res.notice) === "string" ? res.notice : "";
-            latestSiblingsByScope.set("page", items.value.slice(0, 60));
-          } else {
-            latestSiblingsByScope.set("page", items.value.slice(0, 60));
           }
+          latestSiblingsByScope.set("page", items.value.slice(0, 60));
           persistSnapshot();
         } catch (err) {
           if (seq !== requestSeq) return;
@@ -1200,6 +1274,28 @@ export async function register(ctx) {
           if (seq === requestSeq) {
             loading.value = false;
             loadingMore.value = false;
+            if (hasMore.value && !moreErrorText.value) {
+              if (append && addedCount === 0) {
+                emptyAppendStreak += 1;
+                if (emptyAppendStreak <= 2) {
+                  void nextTick(() => void fetchRooms(true));
+                }
+              } else {
+                emptyAppendStreak = 0;
+                void nextTick(() => {
+                  if (
+                    autoTopUpCount < 2 &&
+                    hasMore.value &&
+                    !loading.value &&
+                    !loadingMore.value &&
+                    isContentShorterThanViewport()
+                  ) {
+                    autoTopUpCount += 1;
+                    void fetchRooms(true);
+                  }
+                });
+              }
+            }
           }
         }
       }
@@ -1221,11 +1317,19 @@ export async function register(ctx) {
         reloadFromStart();
       }
 
+      function scrollToTop() {
+        const scroller = scrollParentEl || findScrollParent(rootRef.value);
+        if (scroller && scroller.scrollTop > 0) {
+          scroller.scrollTop = 0;
+        }
+      }
+
       function selectPlatform(val) {
         const next = String(val);
         if (selectedPlatform.value === next) return;
         selectedPlatform.value = next;
         selectedCategory.value = "";
+        scrollToTop();
         reloadFromStart();
       }
 
@@ -1233,6 +1337,7 @@ export async function register(ctx) {
         const next = String(val);
         if (selectedCategory.value === next) return;
         selectedCategory.value = next;
+        scrollToTop();
         reloadFromStart();
       }
 
@@ -1263,19 +1368,34 @@ export async function register(ctx) {
         reloadFromStart();
       }
 
+      function setupScrollListener() {
+        if (scrollListenerTarget && typeof scrollListenerTarget.removeEventListener === "function") {
+          scrollListenerTarget.removeEventListener("scroll", handleScrollCheck);
+          scrollListenerTarget = null;
+        }
+        scrollParentEl = findScrollParent(rootRef.value);
+        const target = scrollParentEl || (typeof window !== "undefined" ? window : null);
+        if (target && typeof target.addEventListener === "function") {
+          target.addEventListener("scroll", handleScrollCheck, { passive: true });
+          scrollListenerTarget = target;
+        }
+      }
+
       function setupScrollObserver() {
         if (scrollObserver) {
           scrollObserver.disconnect();
           scrollObserver = null;
         }
         if (typeof IntersectionObserver === "undefined" || !sentinelRef.value) return;
+        scrollParentEl = scrollParentEl || findScrollParent(rootRef.value);
         scrollObserver = new IntersectionObserver(
           (entries) => {
             if (entries.some((e) => e.isIntersecting)) {
+              autoTopUpCount = 0;
               void fetchRooms(true);
             }
           },
-          { rootMargin: "200px 0px" }
+          { root: scrollParentEl || null, rootMargin: "320px 0px" }
         );
         scrollObserver.observe(sentinelRef.value);
       }
@@ -1326,6 +1446,7 @@ export async function register(ctx) {
       });
 
       onMounted(async () => {
+        setupScrollListener();
         setupScrollObserver();
         setupVisibilityWatchers();
         const shouldRefresh = await syncRefreshOnOpenPref();
@@ -1344,6 +1465,10 @@ export async function register(ctx) {
         if (searchDebounceTimer !== null) {
           clearTimeout(searchDebounceTimer);
           searchDebounceTimer = null;
+        }
+        if (scrollListenerTarget && typeof scrollListenerTarget.removeEventListener === "function") {
+          scrollListenerTarget.removeEventListener("scroll", handleScrollCheck);
+          scrollListenerTarget = null;
         }
         if (scrollObserver) {
           scrollObserver.disconnect();
@@ -1430,7 +1555,7 @@ export async function register(ctx) {
                         "onUpdate:modelValue": selectPlatform,
                       }),
                     ])
-                  : h("div", { class: "yol-pills-scroll" }, [
+                  : h("div", { class: "yol-pills-scroll", onWheel: handlePillsWheel }, [
                       h(
                         "div",
                         { class: "yol-pills" },
@@ -1471,7 +1596,7 @@ export async function register(ctx) {
                             "onUpdate:modelValue": selectCategory,
                           }),
                         ])
-                      : h("div", { class: "yol-pills-scroll" }, [
+                      : h("div", { class: "yol-pills-scroll", onWheel: handlePillsWheel }, [
                           h(
                             "div",
                             { class: "yol-pills" },
@@ -1549,7 +1674,9 @@ export async function register(ctx) {
                         () => t("loadMoreLabel")
                       ),
               ])
-            : null,
+            : items.value.length && !loading.value
+              ? h("div", { class: "yol-page-footer" }, [h("span", { class: "yol-hint" }, t("allLoadedLabel"))])
+              : null,
         ]);
       };
     },
@@ -1560,10 +1687,6 @@ export async function register(ctx) {
       label: t("pageLabel"),
       title: t("pageTitle"),
       icon: "tv",
-      placement: {
-        sidebar: { after: "series" },
-        mine: { before: "plugins" },
-      },
       toolbarActions: pageToolbarActions,
       component: LivePlazaPage,
     },

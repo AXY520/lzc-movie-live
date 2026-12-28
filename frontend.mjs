@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { defineComponent, h, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 const TRANSLATIONS = {
   zh: {
@@ -17,7 +17,7 @@ const TRANSLATIONS = {
     "settings.refreshOnOpen.label": "每次打开自动刷新",
     "settings.refreshOnOpen.description": "开启后每次打开或切回「聚合直播」页面自动拉取最新直播列表；关闭则保留上次列表，仅手动点击刷新时更新",
     "settings.bilibiliCookie.label": "B站登录 Cookie",
-    "settings.bilibiliCookie.description": "用于解锁 B站 原画/蓝光等高画质直播流，留空则匿名观看（也可在页面右上角「设置」中扫码登录）",
+    "settings.bilibiliCookie.description": "用于解锁 B站 原画/蓝光等高画质直播流，留空则匿名观看",
     "settings.douyuCookie.label": "斗鱼登录 Cookie",
     "settings.douyuCookie.description": "用于解锁斗鱼高画质直播流，留空则匿名观看",
     "settings.huyaCookie.label": "虎牙登录 Cookie",
@@ -39,19 +39,7 @@ const TRANSLATIONS = {
     platformXiaohongshu: "小红书",
     platformFavorites: "我的关注",
     categoryAll: "全部分区",
-    actionSettings: "插件设置",
     actionRefresh: "刷新",
-    refreshingLabel: "刷新中",
-    refreshOnOpenLabel: "每次打开自动刷新",
-    refreshOnOpenDesc: "开启后每次打开或切回「聚合直播」自动拉取最新直播列表；关闭则保留上次列表，仅手动点击刷新时更新",
-    refreshOnOpenEnabledToast: "已开启每次打开自动刷新",
-    refreshOnOpenDisabledToast: "已关闭每次打开自动刷新",
-    openHostSettingsBtn: "更多插件配置（默认平台 / 协议 / 画质 / Cookie）",
-    settingsDialogTitle: "插件设置",
-    tabGeneral: "常规与偏好",
-    tabBiliQr: "B站扫码登录",
-    tabCookies: "Cookie 管理",
-    cookieConfiguredInSettings: "已在插件设置中配置",
     retryLabel: "重试",
     loadMoreLabel: "加载更多",
     allLoadedLabel: "已加载全部",
@@ -75,19 +63,6 @@ const TRANSLATIONS = {
     lineLabel: "CDN 线路",
     loginRequiredHint: "需登录",
     playNow: "立即播放",
-    qrLoading: "正在生成二维码...",
-    qrRefresh: "刷新二维码",
-    qrTip: "请使用手机 B站 App 扫描二维码登录，登录态仅保存在当前用户的插件存储中，可用于解锁高画质直播流。",
-    cookieSelectPlatform: "选择平台",
-    cookieInputLabel: "Cookie 字符串",
-    cookieInputPlaceholder: "从浏览器开发者工具复制完整 Cookie（key=value; ...）",
-    cookieSaveBtn: "保存 Cookie",
-    cookieClearBtn: "清除",
-    cookieSavedToast: "Cookie 已保存",
-    cookieClearedToast: "已清除 Cookie",
-    cookieNotLoggedIn: "未登录（匿名观看）",
-    cookieLoggedIn: "已登录",
-    cookieHint: "B站与斗鱼登录 Cookie 可解锁原画/蓝光等高画质，虎牙部分房间可解锁高画质；抖音与小红书直连走匿名通道。",
     viewersUnitWan: "万",
   },
   en: {
@@ -128,19 +103,7 @@ const TRANSLATIONS = {
     platformXiaohongshu: "Xiaohongshu",
     platformFavorites: "Following",
     categoryAll: "All Categories",
-    actionSettings: "Settings",
     actionRefresh: "Refresh",
-    refreshingLabel: "Refreshing",
-    refreshOnOpenLabel: "Auto-refresh on open",
-    refreshOnOpenDesc: "Automatically refresh live rooms when opening or returning to Live Streams; when off, keep the last list until manually refreshed",
-    refreshOnOpenEnabledToast: "Auto-refresh on open enabled",
-    refreshOnOpenDisabledToast: "Auto-refresh on open disabled",
-    openHostSettingsBtn: "More Plugin Settings (Default Platform / Protocol / Cookies)",
-    settingsDialogTitle: "Plugin Settings",
-    tabGeneral: "General",
-    tabBiliQr: "Bilibili QR Login",
-    tabCookies: "Cookies",
-    cookieConfiguredInSettings: "Configured in plugin settings",
     retryLabel: "Retry",
     loadMoreLabel: "Load More",
     allLoadedLabel: "All rooms loaded",
@@ -164,19 +127,6 @@ const TRANSLATIONS = {
     lineLabel: "CDN Line",
     loginRequiredHint: "Login",
     playNow: "Play Now",
-    qrLoading: "Generating QR code...",
-    qrRefresh: "Refresh QR",
-    qrTip: "Scan with the Bilibili mobile app. Cookies are stored privately per user to unlock higher stream bitrates.",
-    cookieSelectPlatform: "Platform",
-    cookieInputLabel: "Cookie String",
-    cookieInputPlaceholder: "Paste full Cookie header string (key=value; ...)",
-    cookieSaveBtn: "Save Cookie",
-    cookieClearBtn: "Clear",
-    cookieSavedToast: "Cookie saved",
-    cookieClearedToast: "Cookie cleared",
-    cookieNotLoggedIn: "Not logged in",
-    cookieLoggedIn: "Logged in",
-    cookieHint: "Bilibili and Douyu cookies unlock Origin/High bitrate tiers; Huya cookies unlock select high-bitrate rooms.",
     viewersUnitWan: "0k",
   },
 };
@@ -215,15 +165,13 @@ function getErrorMessage(err, fallback) {
 export async function register(ctx) {
   const disposeI18n = ctx.ui.registerTranslations(TRANSLATIONS);
   const t = (key, params) => ctx.ui.t(key, params);
-  const { TileCard, Button, Textarea, Select, Tabs, Tag, Loading, FormItem, Switch, EmptyState } = ctx.ui.components;
+  const { TileCard, Button, Select, Tag, Loading, FormItem, EmptyState } = ctx.ui.components;
 
-  // Read initial settings for default filters & toolbar state
+  // Read initial settings from host plugin settings
   let initialDefaultPlatform = "all";
   let initialRefreshOnOpen = true;
-  let canManageSettings = false;
   try {
     const snap = await ctx.plugin.getSettings();
-    canManageSettings = Boolean(snap && snap.canManage);
     if (snap && snap.settings) {
       if (typeof snap.settings.defaultPlatform === "string") {
         initialDefaultPlatform = snap.settings.defaultPlatform;
@@ -236,69 +184,22 @@ export async function register(ctx) {
     // Use defaults
   }
 
-  const refreshOnOpen = ref(initialRefreshOnOpen);
-  const savingRefreshPref = ref(false);
   let cachedPageSnapshot = null;
 
   async function syncRefreshOnOpenPref() {
     try {
       const snap = await ctx.plugin.getSettings();
-      canManageSettings = Boolean(snap && snap.canManage);
-      const settingVal =
-        snap && snap.settings && typeof snap.settings.refreshOnOpen === "boolean"
-          ? snap.settings.refreshOnOpen
-          : true;
-      if (canManageSettings) {
-        refreshOnOpen.value = settingVal;
-        return settingVal;
+      if (snap && snap.settings && typeof snap.settings.refreshOnOpen === "boolean") {
+        initialRefreshOnOpen = snap.settings.refreshOnOpen;
       }
-      const userPrefs = await ctx.plugin.invoke("getUserPrefs");
-      const effective =
-        userPrefs && typeof userPrefs.refreshOnOpen === "boolean" ? userPrefs.refreshOnOpen : settingVal;
-      refreshOnOpen.value = effective;
-      return effective;
     } catch {
-      return refreshOnOpen.value;
+      // Keep last known value
     }
+    return initialRefreshOnOpen;
   }
 
-  async function setRefreshOnOpenPref(nextVal) {
-    const target = Boolean(nextVal);
-    if (savingRefreshPref.value || refreshOnOpen.value === target) return;
-    const prev = refreshOnOpen.value;
-    refreshOnOpen.value = target;
-    savingRefreshPref.value = true;
-    try {
-      const snap = await ctx.plugin.getSettings().catch(() => null);
-      if (snap) canManageSettings = Boolean(snap.canManage);
-      if (canManageSettings) {
-        await ctx.plugin.updateSettings({ values: { refreshOnOpen: target } });
-        await ctx.plugin.invoke("setUserPrefs", { clear: true }).catch(() => {});
-      } else {
-        await ctx.plugin.invoke("setUserPrefs", { refreshOnOpen: target });
-      }
-      ctx.ui.toast.success(target ? t("refreshOnOpenEnabledToast") : t("refreshOnOpenDisabledToast"));
-    } catch (err) {
-      refreshOnOpen.value = prev;
-      ctx.ui.toast.error(getErrorMessage(err, t("loadFailed")));
-    } finally {
-      savingRefreshPref.value = false;
-    }
-  }
-
-  const loggedInCount = ref(0);
   const favoriteStateMap = ref(new Map());
   const latestSiblingsByScope = new Map();
-
-  async function refreshAuthBadge() {
-    try {
-      const res = await ctx.plugin.invoke("authStatus");
-      loggedInCount.value = Number((res && res.loggedInCount) || 0);
-    } catch {
-      // Ignore
-    }
-  }
-  void refreshAuthBadge();
 
   function platformLabel(pid) {
     const map = {
@@ -632,265 +533,6 @@ export async function register(ctx) {
     });
   }
 
-  // ==================== Dialog 2: Unified Plugin Settings & Account Login ====================
-
-  const SettingsAndAccountDialog = defineComponent({
-    name: "YolSettingsAndAccountDialog",
-    props: {
-      onClose: { type: Function, default: null },
-    },
-    setup(props) {
-      const activeTab = ref("general");
-      const qrLoading = ref(false);
-      const qrImg = ref("");
-      const qrStatus = ref("");
-      const qrKey = ref("");
-      let pollTimer = null;
-
-      const authPlatforms = ref([]);
-      const selectedPlatform = ref("bilibili");
-      const cookieInput = ref("");
-      const savingCookie = ref(false);
-
-      const tabItems = computed(() => [
-        { key: "general", label: t("tabGeneral") },
-        { key: "qr", label: t("tabBiliQr") },
-        { key: "cookies", label: t("tabCookies") },
-      ]);
-
-      const cookiePlatformOptions = computed(() => [
-        { value: "bilibili", label: t("platformBilibili") },
-        { value: "douyu", label: t("platformDouyu") },
-        { value: "huya", label: t("platformHuya") },
-        { value: "douyin", label: t("platformDouyin") },
-        { value: "xiaohongshu", label: t("platformXiaohongshu") },
-      ]);
-
-      function stopPoll() {
-        if (pollTimer !== null) {
-          clearInterval(pollTimer);
-          pollTimer = null;
-        }
-      }
-
-      async function loadAuthStatus() {
-        try {
-          const res = await ctx.plugin.invoke("authStatus");
-          authPlatforms.value = (res && res.platforms) || [];
-          loggedInCount.value = Number((res && res.loggedInCount) || 0);
-        } catch {
-          // Ignore
-        }
-      }
-
-      async function startQr() {
-        stopPoll();
-        qrLoading.value = true;
-        qrImg.value = "";
-        qrStatus.value = t("qrLoading");
-        try {
-          const res = await ctx.plugin.invoke("bilibiliQrGenerate");
-          qrKey.value = res.key;
-          qrImg.value = res.qrSvgDataUrl;
-          qrStatus.value = "";
-          pollTimer = setInterval(async () => {
-            if (!qrKey.value) return;
-            try {
-              const p = await ctx.plugin.invoke("bilibiliQrPoll", { key: qrKey.value });
-              qrStatus.value = (p && p.message) || "";
-              if (p && p.status === "success") {
-                stopPoll();
-                ctx.ui.toast.success(p.message || t("cookieSavedToast"));
-                if (p.auth) {
-                  authPlatforms.value = p.auth.platforms || [];
-                  loggedInCount.value = Number(p.auth.loggedInCount || 0);
-                } else {
-                  await loadAuthStatus();
-                }
-              } else if (p && p.status === "expired") {
-                stopPoll();
-              }
-            } catch {
-              // Keep polling
-            }
-          }, 2500);
-        } catch (err) {
-          qrStatus.value = getErrorMessage(err, t("playFailed"));
-        } finally {
-          qrLoading.value = false;
-        }
-      }
-
-      async function saveCookie() {
-        const raw = cookieInput.value.trim();
-        if (!raw) return;
-        savingCookie.value = true;
-        try {
-          const res = await ctx.plugin.invoke("saveCookie", {
-            platform: selectedPlatform.value,
-            cookie: raw,
-          });
-          authPlatforms.value = (res && res.platforms) || [];
-          loggedInCount.value = Number((res && res.loggedInCount) || 0);
-          cookieInput.value = "";
-          ctx.ui.toast.success(t("cookieSavedToast"));
-        } catch (err) {
-          ctx.ui.toast.error(getErrorMessage(err, t("playFailed")));
-        } finally {
-          savingCookie.value = false;
-        }
-      }
-
-      async function clearCookie(pid) {
-        try {
-          const res = await ctx.plugin.invoke("clearCookie", { platform: pid });
-          authPlatforms.value = (res && res.platforms) || [];
-          loggedInCount.value = Number((res && res.loggedInCount) || 0);
-          ctx.ui.toast.success(t("cookieClearedToast"));
-        } catch (err) {
-          ctx.ui.toast.error(getErrorMessage(err, t("playFailed")));
-        }
-      }
-
-      async function openHostPluginSettings() {
-        if (props.onClose) props.onClose();
-        if (ctx.navigation && typeof ctx.navigation.openPluginSettings === "function") {
-          await ctx.navigation.openPluginSettings();
-        }
-      }
-
-      onMounted(() => {
-        void syncRefreshOnOpenPref();
-        void loadAuthStatus();
-      });
-
-      onBeforeUnmount(() => {
-        stopPoll();
-      });
-
-      return () =>
-        h("div", { class: "yol-dialog-body" }, [
-          h(Tabs, {
-            modelValue: activeTab.value,
-            items: tabItems.value,
-            "onUpdate:modelValue": (val) => {
-              activeTab.value = String(val);
-              if (activeTab.value === "qr" && !qrImg.value && !qrLoading.value) {
-                void startQr();
-              } else if (activeTab.value !== "qr") {
-                stopPoll();
-              }
-            },
-          }),
-
-          activeTab.value === "general"
-            ? h("div", { class: "yol-dialog-body" }, [
-                h("div", { class: "yol-setting-row" }, [
-                  h("div", { class: "yol-setting-info" }, [
-                    h("div", { class: "yol-platform-name" }, t("refreshOnOpenLabel")),
-                    h("div", { class: "yol-hint" }, t("refreshOnOpenDesc")),
-                  ]),
-                  h(Switch, {
-                    checked: refreshOnOpen.value,
-                    label: t("refreshOnOpenLabel"),
-                    disabled: savingRefreshPref.value,
-                    onChange: (next) => void setRefreshOnOpenPref(next),
-                  }),
-                ]),
-                ctx.navigation && typeof ctx.navigation.openPluginSettings === "function"
-                  ? h(
-                      Button,
-                      { variant: "default", block: true, onClick: openHostPluginSettings },
-                      () => t("openHostSettingsBtn")
-                    )
-                  : null,
-              ])
-            : activeTab.value === "qr"
-              ? h("div", { class: "yol-qr-panel" }, [
-                  qrLoading.value
-                    ? h("div", { class: "yol-loading-center" }, [h(Loading)])
-                    : qrImg.value
-                      ? h("img", { class: "yol-qr-img", src: qrImg.value, alt: "Bilibili QR" })
-                      : null,
-                  qrStatus.value ? h("div", { class: "yol-qr-status" }, qrStatus.value) : null,
-                  h("p", { class: "yol-hint" }, t("qrTip")),
-                  h(Button, { variant: "default", size: "small", onClick: startQr }, () => t("qrRefresh")),
-                ])
-              : h("div", { class: "yol-dialog-body" }, [
-                  h("p", { class: "yol-hint" }, t("cookieHint")),
-                  h(
-                    "div",
-                    { class: "yol-platform-list" },
-                    authPlatforms.value.map((p) =>
-                      h("div", { key: p.platform, class: "yol-platform-row" }, [
-                        h("div", { class: "yol-platform-info" }, [
-                          h("div", { class: "yol-platform-name" }, platformLabel(p.platform)),
-                          h(
-                            "div",
-                            { class: "yol-platform-hint" },
-                            p.loggedIn
-                              ? p.accountHint || (p.fromSettings ? t("cookieConfiguredInSettings") : t("cookieLoggedIn"))
-                              : t("cookieNotLoggedIn")
-                          ),
-                        ]),
-                        p.loggedIn && !p.fromSettings
-                          ? h(
-                              Button,
-                              { variant: "danger", size: "small", onClick: () => clearCookie(p.platform) },
-                              () => t("cookieClearBtn")
-                            )
-                          : h(
-                              Tag,
-                              { type: p.loggedIn ? "success" : "default" },
-                              () => (p.loggedIn ? t("cookieLoggedIn") : t("cookieNotLoggedIn"))
-                            ),
-                      ])
-                    )
-                  ),
-                  h(FormItem, { label: t("cookieSelectPlatform") }, () =>
-                    h(Select, {
-                      modelValue: selectedPlatform.value,
-                      options: cookiePlatformOptions.value,
-                      "onUpdate:modelValue": (val) => {
-                        selectedPlatform.value = String(val);
-                      },
-                    })
-                  ),
-                  h(FormItem, { label: t("cookieInputLabel") }, () =>
-                    h(Textarea, {
-                      modelValue: cookieInput.value,
-                      placeholder: t("cookieInputPlaceholder"),
-                      rows: 3,
-                      "onUpdate:modelValue": (val) => {
-                        cookieInput.value = String(val);
-                      },
-                    })
-                  ),
-                  h("div", { class: "yol-row-actions" }, [
-                    h(
-                      Button,
-                      {
-                        variant: "primary",
-                        loading: savingCookie.value,
-                        disabled: !cookieInput.value.trim(),
-                        onClick: saveCookie,
-                      },
-                      () => t("cookieSaveBtn")
-                    ),
-                  ]),
-                ]),
-        ]);
-    },
-  });
-
-  function openSettingsDialog() {
-    const handle = ctx.ui.openDialog({
-      title: t("settingsDialogTitle"),
-      component: SettingsAndAccountDialog,
-      props: { onClose: () => handle.close() },
-    });
-  }
-
   // ==================== Shared Live Room Card Component ====================
 
   function createLiveRoomCard(scopeKey) {
@@ -973,15 +615,6 @@ export async function register(ctx) {
   const HomePlazaRoomCard = createLiveRoomCard("home-plaza");
   const HomeMoreRoomCard = createLiveRoomCard("home-more");
   const SearchRoomCard = createLiveRoomCard("search");
-
-  const pageToolbarActions = computed(() => [
-    {
-      label: t("actionSettings"),
-      tone: "default",
-      ...(loggedInCount.value > 0 ? { dot: "success" } : {}),
-      onClick: openSettingsDialog,
-    },
-  ]);
 
   const basePlatformOptions = [
     { value: "all", label: t("platformAll") },
@@ -1474,7 +1107,7 @@ export async function register(ctx) {
               title: t("actionRefresh"),
               onClick: handleManualRefresh,
             },
-            [refreshSvg, h("span", null, loading.value ? t("refreshingLabel") : t("actionRefresh"))]
+            [refreshSvg, h("span", null, t("actionRefresh"))]
           ),
         ]);
 
@@ -1628,7 +1261,6 @@ export async function register(ctx) {
       label: t("pageLabel"),
       title: t("pageTitle"),
       icon: "tv",
-      toolbarActions: pageToolbarActions,
       component: LivePlazaPage,
     },
 
@@ -1671,7 +1303,6 @@ export async function register(ctx) {
               options: searchPlatformOptions,
             },
           ],
-          toolbarActions: pageToolbarActions,
           itemKey: (item) => item.id,
           itemComponent: HomeMoreRoomCard,
           emptyText: t("emptyRooms"),

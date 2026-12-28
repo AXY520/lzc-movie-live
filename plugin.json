@@ -1,0 +1,91 @@
+{
+  "apiVersion": "2.0",
+  "id": "lzc-movie-live",
+  "name": "聚合直播",
+  "version": "1.0.0",
+  "minAppVersion": "1.0.8",
+  "author": "AXY520",
+  "description": "虎牙、斗鱼、B站直播广场与搜索，支持抖音与小红书链接直达，点击调用本地播放器实时播放",
+  "repository": "https://github.com/AXY520/lzc-movie-live",
+  "runtime": {
+    "backend": "backend.js",
+    "frontend": {
+      "entry": "frontend.mjs",
+      "style": "style.css"
+    }
+  },
+  "permissions": ["network"],
+  "contributes": {
+    "serve": [
+      { "route": "stream", "auth": "signed" },
+      { "route": "hls", "auth": "signed" },
+      { "route": "seg", "auth": "signed" }
+    ]
+  },
+  "uninstall": {
+    "dataDescription": {
+      "zh": "已关注的直播间列表、各平台登录 Cookie 与播放偏好",
+      "en": "Followed live rooms, platform login cookies, and playback preferences"
+    }
+  },
+  "settings": [
+    {
+      "key": "defaultPlatform",
+      "label": "默认直播平台",
+      "type": "select",
+      "default": "all",
+      "frontendReadable": true,
+      "description": "进入直播广场时的默认平台视角",
+      "options": [
+        { "label": "全部平台", "value": "all" },
+        { "label": "B站直播", "value": "bilibili" },
+        { "label": "虎牙直播", "value": "huya" },
+        { "label": "斗鱼直播", "value": "douyu" }
+      ]
+    },
+    {
+      "key": "streamProtocol",
+      "label": "优先直播流协议",
+      "type": "select",
+      "default": "flv",
+      "frontendReadable": true,
+      "description": "FLV 延迟最低且兼容全平台（含斗鱼）；HLS 适合偏好 m3u8 的设备，无 HLS 时自动回退 FLV",
+      "options": [
+        { "label": "极速 FLV（推荐）", "value": "flv" },
+        { "label": "稳定 HLS (m3u8)", "value": "hls" }
+      ]
+    },
+    {
+      "key": "autoHighestQuality",
+      "label": "自动选择最高清晰度",
+      "type": "boolean",
+      "default": true,
+      "frontendReadable": true,
+      "description": "开启后优先拉取原画/蓝光等最高可用清晰度；关闭后优先次高档以节省带宽"
+    },
+    {
+      "key": "showHomeSection",
+      "label": "在首页展示热门直播",
+      "type": "boolean",
+      "default": true,
+      "frontendReadable": true,
+      "description": "在懒猫影视首页显示「热门直播」横排栏目"
+    },
+    {
+      "key": "playlistZapping",
+      "label": "播放器内上下切台",
+      "type": "boolean",
+      "default": true,
+      "frontendReadable": true,
+      "description": "点击直播间时附带当前列表周边频道，可在本地播放器内直接切换上下台"
+    },
+    {
+      "key": "refreshOnOpen",
+      "label": "每次打开自动刷新",
+      "type": "boolean",
+      "default": true,
+      "frontendReadable": true,
+      "description": "开启后每次打开或切回「聚合直播」页面自动拉取最新直播列表；关闭则保留上次列表，仅手动点击刷新时更新"
+    }
+  ]
+}

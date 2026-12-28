@@ -1,0 +1,448 @@
+/* YourOwn Live plugin styles (scoped with .yol- prefix) */
+
+.yol-card-wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.yol-card-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.yol-card-wrap:hover .yol-card-actions,
+.yol-card-wrap:focus-within .yol-card-actions,
+.yol-card-actions.yol-always-visible {
+  opacity: 1;
+}
+
+.yol-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.68);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.yol-icon-btn:hover {
+  background: rgba(15, 23, 42, 0.88);
+  transform: scale(1.06);
+}
+
+.yol-icon-btn.yol-fav-active {
+  color: #facc15;
+}
+
+.yol-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.yol-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-secondary, #64748b);
+}
+
+.yol-error-box {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.08);
+  color: #ef4444;
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.yol-room-banner {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--divider, rgba(148, 163, 184, 0.25));
+  background: var(--page-secondary, rgba(148, 163, 184, 0.08));
+}
+
+.yol-room-thumb {
+  width: 96px;
+  height: 54px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  object-fit: cover;
+  background: rgba(15, 23, 42, 0.15);
+}
+
+.yol-room-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.yol-room-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, inherit);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yol-room-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary, #64748b);
+}
+
+.yol-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.yol-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--divider, rgba(148, 163, 184, 0.3));
+  background: transparent;
+  color: var(--text-primary, inherit);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.yol-chip:hover {
+  border-color: var(--primary, #3b82f6);
+}
+
+.yol-chip.yol-chip-active {
+  border-color: var(--primary, #3b82f6);
+  background: var(--primary, #3b82f6);
+  color: #fff;
+}
+
+.yol-chip.yol-chip-locked {
+  opacity: 0.72;
+}
+
+.yol-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.yol-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.yol-qr-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--divider, rgba(148, 163, 184, 0.25));
+  background: var(--page-secondary, rgba(148, 163, 184, 0.08));
+}
+
+.yol-qr-img {
+  width: 196px;
+  height: 196px;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 8px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.yol-qr-status {
+  font-size: 13px;
+  color: var(--text-primary, inherit);
+  text-align: center;
+}
+
+.yol-platform-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.yol-platform-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--divider, rgba(148, 163, 184, 0.25));
+  background: var(--page-secondary, rgba(148, 163, 184, 0.06));
+}
+
+.yol-platform-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.yol-platform-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary, inherit);
+}
+
+.yol-platform-hint {
+  font-size: 12px;
+  color: var(--text-secondary, #64748b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yol-loading-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 0;
+}
+
+/* Live Plaza custom page toolbar & grid (aligned with host collection spacing) */
+
+.yol-page-root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  width: 100%;
+}
+
+.yol-page-root.yol-page-mobile {
+  gap: 12px;
+}
+
+.yol-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.yol-toolbar-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.yol-search-box {
+  flex: 1 1 240px;
+  max-width: 340px;
+  min-width: 0;
+}
+
+.yol-search-box-mobile {
+  flex: 1 1 100%;
+  max-width: 100%;
+}
+
+.yol-refresh-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.yol-auto-refresh-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.yol-auto-refresh-label {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-secondary, #64748b);
+  white-space: nowrap;
+}
+
+.yol-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.yol-filter-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.yol-filter-label {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-tertiary, #94a3b8);
+}
+
+.yol-pills-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.yol-pills-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.yol-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--page-secondary, rgba(148, 163, 184, 0.12));
+}
+
+.yol-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary, #64748b);
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.yol-pill:hover {
+  color: var(--text-primary, inherit);
+}
+
+.yol-pill.yol-pill-active {
+  background: var(--card, #ffffff);
+  color: var(--text-primary, inherit);
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.yol-pill-count {
+  margin-left: 4px;
+  font-size: 11px;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+
+.yol-filter-select {
+  min-width: 108px;
+  max-width: 170px;
+}
+
+.yol-sort-select {
+  width: 124px;
+  flex-shrink: 0;
+}
+
+.yol-notice-bar {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--page-secondary, rgba(148, 163, 184, 0.12));
+  color: var(--text-secondary, #64748b);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.yol-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(204px, 1fr));
+  gap: 16px;
+  min-width: 0;
+}
+
+.yol-tile-grid.yol-tile-grid-mobile {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.yol-page-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  padding: 32px 0;
+}
+
+.yol-page-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 20px;
+  border-radius: 10px;
+  background: var(--page-secondary, rgba(148, 163, 184, 0.1));
+  text-align: center;
+}
+
+.yol-page-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 0;
+}

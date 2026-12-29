@@ -32,7 +32,9 @@ function sandbox(fetch, settings = {}) {
     settings: { get: (key) => settings[key] },
     crypto: {
       hash: (algorithm, data) => createHash(algorithm).update(Buffer.from(data, "base64")).digest("base64"),
+      randomHex: (size) => "01".repeat(size),
     },
+    serve: { signUrl: (route, query) => `https://host.example/${route}?${new URLSearchParams(query)}` },
     kv: {
       get(key) {
         const item = store.get(key);
@@ -70,7 +72,7 @@ function account(auth, platform = "bilibili") {
 
 test("manifest registers the v2 plugin and keeps preferences in host settings", () => {
   const manifest = JSON.parse(manifestText);
-  assert.equal(manifest.version, "1.0.4");
+  assert.equal(manifest.version, "1.0.5");
   assert.equal(manifest.apiVersion, "2.0");
   assert.equal(manifest.id, "lzc-movie-live");
   assert.deepEqual(manifest.permissions, ["network"]);
@@ -223,6 +225,7 @@ test("settings profile cache is keyed by Cookie digest and expires after ten min
 });
 
 test("Bilibili room inspection keeps FLV and HLS, quality tiers, and category filtering", async () => {
+  const keyframe = "https://i0.hdslb.com/bfs/live-key-frame/keyframe42.jpg";
   const env = sandbox(async (url, options) => {
     const endpoint = new URL(url);
     switch (endpoint.pathname) {
@@ -235,7 +238,7 @@ test("Bilibili room inspection keeps FLV and HLS, quality tiers, and category fi
       case "/room/v1/Room/room_init":
         return response({ code: 0, data: { room_id: 42, live_status: 1 } });
       case "/room/v1/Room/get_info":
-        return response({ code: 0, data: { area_name: "英雄联盟" } });
+        return response({ code: 0, data: { area_name: "英雄联盟", keyframe } });
       case navPath:
         return response({ code: 0, data: {} });
       case "/xlive/web-room/v2/index/getRoomPlayInfo": {
@@ -262,6 +265,7 @@ test("Bilibili room inspection keeps FLV and HLS, quality tiers, and category fi
   assert.deepEqual(list.items.map((item) => item.id), ["bilibili:42"]);
   const payload = { platform: "bilibili", roomId: "42", protocol: "hls" };
   const anonymous = await env.invoke("inspectRoom", payload);
+  assert.equal(anonymous.cover, keyframe + "@640w_360h_1c.webp");
   assert.equal(anonymous.activeProtocol, "hls");
   assert.equal(anonymous.hasFlv && anonymous.hasHls, true);
   assert.deepEqual(anonymous.qualities.map((q) => [q.id, q.locked]), [["10000", true], ["400", false]]);
@@ -269,6 +273,78 @@ test("Bilibili room inspection keeps FLV and HLS, quality tiers, and category fi
   const signedIn = await env.invoke("inspectRoom", payload);
   assert.deepEqual(signedIn.qualities.map((q) => [q.id, q.locked]), [["10000", false], ["400", false]]);
   assert.equal(signedIn.qualities.find((q) => q.active).id, "10000");
+
+  const play = await env.invoke("preparePlay", {
+    ...payload,
+    siblings: [
+      { platform: "bilibili", roomId: "42" },
+      { platform: "bilibili", roomId: "43", cover: "//i1.hdslb.com/bfs/live/43.jpg@320w.webp" },
+      { platform: "bilibili", roomId: "44", cover: "http://i2.hdslb.com/bfs/live/44.png" },
+    ],
+  });
+  assert.equal(play.ok, true);
+  assert.deepEqual(play.items.map(({ logo }) => logo), [
+    keyframe + "@640w_360h_1c.webp",
+    "https://i1.hdslb.com/bfs/live/43.jpg@320w.webp",
+    "https://i2.hdslb.com/bfs/live/44.png@640w_360h_1c.webp",
+  ]);
+});
+
+test("Bilibili plaza and search resize only eligible BFS live cover URLs", async () => {
+  const covers = [
+    ["//i0.hdslb.com/bfs/live/new_room_cover/a.jpg", "https://i0.hdslb.com/bfs/live/new_room_cover/a.jpg@640w_360h_1c.webp"],
+    ["http://i1.hdslb.com/bfs/live/a.JPEG?tag=@1#cover", "https://i1.hdslb.com/bfs/live/a.JPEG@640w_360h_1c.webp?tag=@1#cover"],
+    ["https://i2.hdslb.com/bfs/live/user_cover/a.png", "https://i2.hdslb.com/bfs/live/user_cover/a.png@640w_360h_1c.webp"],
+    ["https://i0.hdslb.com/bfs/live-key-frame/keyframe1.jpg", "https://i0.hdslb.com/bfs/live-key-frame/keyframe1.jpg@640w_360h_1c.webp"],
+    ["https://i1.hdslb.com/bfs/live/a.jpg@320w.png"],
+    ["https://i1.hdslb.com/bfs/live/a.webp"],
+    ["https://i2.hdslb.com/bfs/archive/a.jpg"],
+    ["https://i0.hdslb.com/bfs/live-extra/a.jpg"],
+    ["https://i0.hdslb.com.evil.example/bfs/live/a.jpg"],
+    ["https://image.example/bfs/live/a.jpg"],
+    [""],
+  ];
+  const rows = covers.map(([cover], index) => ({ roomid: index + 1, cover, live_status: 1 }));
+  const env = sandbox(async (url) => {
+    switch (new URL(url).pathname) {
+      case "/room/v1/Area/getList":
+        return response({ code: 0, data: [] });
+      case "/room/v1/Area/getRoomList":
+        return response({ code: 0, data: rows });
+      case "/x/web-interface/search/type":
+        return response({ code: 0, data: { result: { live_room: rows } } });
+      default:
+        assert.fail("Unexpected request " + url);
+    }
+  }, { bilibiliCookie: "SESSDATA=room-cookie" });
+  const plaza = await env.invoke("listRooms", { platform: "bilibili" });
+  const search = await env.invoke("searchRooms", { platform: "bilibili", keyword: "主播" });
+  const expected = covers.map(([cover, resized]) => resized ?? cover);
+  assert.deepEqual(plaza.items.map(({ cover }) => cover), expected);
+  assert.deepEqual(search.items.map(({ cover }) => cover), expected);
+});
+
+test("favorites use resized Bilibili covers for refreshed rooms and stored fallback images", async () => {
+  const stored = "https://i0.hdslb.com/bfs/live/old.jpg";
+  const refreshed = "https://i1.hdslb.com/bfs/live-key-frame/current.jpg";
+  const huyaCover = "https://i1.hdslb.com/bfs/live/other.jpg";
+  const env = sandbox(async (requests) => requests.map(({ url }) => {
+    const endpoint = new URL(url);
+    return endpoint.searchParams.get("room_id") === "1"
+      ? response({ code: 0, data: { live_status: 1, keyframe: refreshed } })
+      : response({}, { status: 503 });
+  }));
+  env.host.kv.set("favorites:v1", [
+    { id: "bilibili:1", platform: "bilibili", roomId: "1", cover: stored },
+    { id: "bilibili:2", platform: "bilibili", roomId: "2", cover: stored },
+    { id: "huya:3", platform: "huya", roomId: "3", cover: huyaCover },
+  ]);
+  const list = await env.invoke("listRooms", { platform: "favorites" });
+  assert.deepEqual(list.items.map(({ cover }) => cover), [
+    refreshed + "@640w_360h_1c.webp",
+    stored + "@640w_360h_1c.webp",
+    huyaCover,
+  ]);
 });
 
 const vue = `
@@ -281,14 +357,18 @@ const vue = `
   export const watch = () => {};
   export const onMounted = (fn) => lifecycle.mounted.push(fn);
   export const onBeforeUnmount = (fn) => lifecycle.unmount.push(fn);
-  export const onActivated = () => {};
-  export function mount(component, props) {
-    const hooks = lifecycle = { mounted: [], unmount: [] };
+  export const onActivated = (fn) => lifecycle.activated.push(fn);
+  export const onDeactivated = (fn) => lifecycle.deactivated.push(fn);
+  export function mount(component, props, root) {
+    const hooks = lifecycle = { mounted: [], activated: [], deactivated: [], unmount: [] };
     const render = component.setup(props);
     lifecycle = null;
+    if (root) render().props.ref.value = root;
     return {
       render,
       ready: Promise.all(hooks.mounted.map((fn) => fn())),
+      activate: () => hooks.activated.forEach((fn) => fn()),
+      deactivate: () => hooks.deactivated.forEach((fn) => fn()),
       unmount: () => hooks.unmount.forEach((fn) => fn()),
     };
   }
@@ -422,6 +502,153 @@ async function frontendHost(t, { initialAccount = signedOut, lang = "zh", action
   return { plugin, dialogs, toasts, requests: (name) => calls.filter((call) => call.name === name).map((call) => call.payload) };
 }
 
+async function scrollFixture(t, frameApi = {}) {
+  const listeners = new Set();
+  let layoutReads = 0;
+  let hidden = false;
+  let onVisibilityChange;
+  const stackPage = {
+    classList: { contains: (name) => name === "rs-page-hidden" && hidden },
+    getAttribute: () => null,
+  };
+  const scroller = {
+    clientHeight: 600,
+    scrollTop: 0,
+    get scrollHeight() { layoutReads += 1; return 1600; },
+    addEventListener(event, callback, options) {
+      assert.equal(event, "scroll");
+      assert.deepEqual(options, { passive: true });
+      listeners.add(callback);
+    },
+    removeEventListener(event, callback) {
+      assert.equal(event, "scroll");
+      assert.equal(listeners.delete(callback), true);
+    },
+  };
+  const globals = {
+    window: { getComputedStyle: () => ({ overflowY: "auto" }), ...frameApi },
+    document: {},
+    MutationObserver: class {
+      constructor(callback) { onVisibilityChange = callback; }
+      observe(target) { assert.equal(target, stackPage); }
+      disconnect() { onVisibilityChange = null; }
+    },
+  };
+  Object.assign(globalThis, globals);
+  const host = await frontendHost(t, {
+    actions: { listRooms: ({ page }) => ({ items: [{ ...room, id: "room:" + page }], hasMore: true }) },
+  });
+  const page = mount(host.plugin.page.component, {}, {
+    parentElement: scroller,
+    closest: (selector) => selector === ".rs-page" ? stackPage : null,
+  });
+  let mounted = true;
+  function unmount() {
+    if (!mounted) return;
+    mounted = false;
+    page.unmount();
+  }
+  t.after(() => {
+    unmount();
+    for (const key of Object.keys(globals)) delete globalThis[key];
+  });
+  await page.ready;
+  await settle();
+  return {
+    page,
+    scroller,
+    listeners,
+    unmount,
+    layoutReads: () => layoutReads,
+    requestedPages: () => host.requests("listRooms").map(({ page }) => page),
+    scroll: () => listeners.forEach((callback) => callback()),
+    setHidden(value) {
+      hidden = value;
+      onVisibilityChange();
+    },
+  };
+}
+
+test("plaza coalesces scroll events and cancels the queued frame when hidden, deactivated or unmounted", async (t) => {
+  const frames = new Map();
+  const cancelled = [];
+  let nextFrame = 0;
+  const fixture = await scrollFixture(t, {
+    requestAnimationFrame(callback) {
+      const frame = nextFrame++;
+      frames.set(frame, callback);
+      return frame;
+    },
+    cancelAnimationFrame(frame) {
+      assert.equal(frames.delete(frame), true);
+      cancelled.push(frame);
+    },
+  });
+  function runFrame() {
+    const [id, callback] = frames.entries().next().value;
+    frames.delete(id);
+    callback();
+  }
+  const initialReads = fixture.layoutReads();
+  fixture.scroll();
+  fixture.scroll();
+  fixture.scroll();
+  assert.equal(frames.size, 1);
+  assert.equal(fixture.layoutReads(), initialReads);
+  runFrame();
+  assert.equal(fixture.layoutReads(), initialReads + 1);
+  assert.deepEqual(fixture.requestedPages(), [1]);
+
+  fixture.scroller.scrollTop = 950;
+  fixture.scroll();
+  fixture.scroll();
+  assert.equal(frames.size, 1);
+  runFrame();
+  await settle();
+  assert.deepEqual(fixture.requestedPages(), [1, 2]);
+
+  fixture.scroll();
+  fixture.setHidden(true);
+  assert.deepEqual(cancelled, [2]);
+  assert.equal(fixture.listeners.size, 0);
+  fixture.setHidden(false);
+  assert.equal(fixture.listeners.size, 1);
+  fixture.scroll();
+  fixture.page.deactivate();
+  assert.deepEqual(cancelled, [2, 3]);
+  assert.equal(fixture.listeners.size, 0);
+  fixture.setHidden(true);
+  fixture.setHidden(false);
+  assert.equal(fixture.listeners.size, 0);
+  fixture.page.activate();
+  assert.equal(fixture.listeners.size, 1);
+
+  fixture.scroll();
+  fixture.unmount();
+  assert.deepEqual(cancelled, [2, 3, 4]);
+  assert.equal(frames.size, 0);
+  assert.equal(fixture.listeners.size, 0);
+  assert.deepEqual(fixture.requestedPages(), [1, 2]);
+});
+
+test("plaza still loads the next page in an environment without animation frames", async (t) => {
+  const fixture = await scrollFixture(t);
+  fixture.scroller.scrollTop = 950;
+  fixture.scroll();
+  assert.deepEqual(fixture.requestedPages(), [1, 2]);
+  await settle();
+});
+
+test("card styles skip offscreen rendering and show actions on hover, focus and mobile", () => {
+  assert.match(css, /\.yol-card-wrap\s*\{[^}]*content-visibility:\s*auto;[^}]*contain-intrinsic-size:\s*auto 200px;/);
+  const buttonStyle = css.match(/\.yol-icon-btn\s*\{[^}]*\}/)[0];
+  assert.doesNotMatch(buttonStyle, /backdrop-filter/);
+  assert.match(buttonStyle, /background:\s*rgba\(15, 23, 42, 0\.78\)/);
+  assert.match(css, /\.yol-icon-btn:hover\s*\{[^}]*background:\s*rgba\(15, 23, 42, 0\.92\)/);
+  assert.match(css, /\.yol-card-wrap:hover \.yol-card-actions,\s*\.yol-card-wrap:focus-within \.yol-card-actions,\s*\.yol-card-actions\.yol-always-visible\s*\{\s*opacity:\s*1;/);
+  assert.match(css, /\.yol-tile-grid\.yol-tile-grid-mobile\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/);
+});
+
 test("title bar has one account entry and plaza refresh only changes the button's disabled style", async (t) => {
   assert.deepEqual([...frontend.matchAll(/^\s*import\b.*?from\s+"([^"]+)"/gm)].map((match) => match[1]), ["vue"]);
   assert.doesNotMatch(frontend, /import\s+["'].*\.css|setUserPrefs|setSettings|saveCookie/);
@@ -467,7 +694,9 @@ test("QR dialog renders polling states, refreshes, then updates the toolbar and 
   await dialog.ready;
   await settle();
   assert.equal(dialog.component.name, "YolBiliQrDialog");
-  assert.equal(nodes(dialog.render()).find((node) => node.type === "img").props.src, sampleQrImage);
+  const qr = nodes(dialog.render()).find((node) => node.type === "img");
+  assert.equal(qr.props.src, sampleQrImage);
+  assert.equal(qr.props.decoding, "async");
   await timers.tick();
   assert.match(content(dialog.render()), /请用手机 B站 App 扫码/);
   await timers.tick();
@@ -535,7 +764,8 @@ test("closing during QR generation cannot leave a polling timer behind", async (
 test("locked Bilibili room offers QR login and reinspects the same room on success", async (t) => {
   const timers = pollingTimers(t);
   const huyaRoom = { id: "huya:77", platform: "huya", roomId: "77", title: "虎牙直播" };
-  const host = await frontendHost(t, { rooms: [room, huyaRoom] });
+  const cover = "https://i0.hdslb.com/bfs/live/42.jpg@640w_360h_1c.webp";
+  const host = await frontendHost(t, { rooms: [{ ...room, cover }, huyaRoom] });
   const page = mount(host.plugin.page.component, { isMobile: false });
   t.after(page.unmount);
   await page.ready;
@@ -555,6 +785,9 @@ test("locked Bilibili room offers QR login and reinspects the same room on succe
   const options = host.dialogs[1];
   await options.ready;
   await settle();
+  const thumbnail = byClass(options.render(), "yol-room-thumb");
+  assert.equal(thumbnail.props.src, cover);
+  assert.equal(thumbnail.props.decoding, "async");
   assert.match(content(options.render()), /原画 \(需登录\)登录 B站账号可解锁原画\/蓝光/);
   click(options.render(), "扫码登录");
   const qr = host.dialogs[2];

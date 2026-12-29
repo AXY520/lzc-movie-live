@@ -127,6 +127,16 @@ function toHttps(url) {
   return s.replace(/^http:\/\//i, "https://");
 }
 
+function normalizeRoomCover(platform, cover) {
+  const url = toHttps(cover);
+  if (platform !== "bilibili") return url;
+  // The CDN serves cover thumbnails under these two live image prefixes.
+  return url.replace(
+    /^(https:\/\/i[012]\.hdslb\.com\/bfs\/(?:live|live-key-frame)\/[^@?#\s]+\.(?:jpe?g|png))(?=[?#]|$)/i,
+    "$1@640w_360h_1c.webp"
+  );
+}
+
 function decodeHtml(value) {
   return String(value || "")
     .replace(/&#(\d+);/g, (_m, code) => String.fromCharCode(Number(code)))
@@ -180,7 +190,7 @@ function makeRoomCard(platform, roomId, title, anchor, cover, category, online, 
     roomId: rid,
     title: String(title || "").trim() || `直播间 ${rid}`,
     anchor: String(anchor || "").trim(),
-    cover: toHttps(cover),
+    cover: normalizeRoomCover(platform, cover),
     category: String(category || "").trim(),
     online: parseOnlineCount(online),
     live: true,
@@ -877,7 +887,7 @@ async function extractBilibili(req) {
 
   let title = req.title || `B站直播间 ${realRoomId}`;
   let anchor = req.anchor || "";
-  let cover = req.cover || "";
+  let cover = normalizeRoomCover("bilibili", req.cover);
   let category = req.category || "";
   let uid = Number(initJson.data.uid || 0);
 
@@ -889,7 +899,7 @@ async function extractBilibili(req) {
     const d = infoJson && infoJson.data;
     if (d) {
       if (d.title) title = d.title;
-      if (d.user_cover || d.keyframe) cover = toHttps(d.user_cover || d.keyframe);
+      if (d.user_cover || d.keyframe) cover = normalizeRoomCover("bilibili", d.user_cover || d.keyframe);
       if (d.area_name || d.parent_area_name) category = d.area_name || d.parent_area_name;
       if (d.uid) uid = Number(d.uid);
     }
@@ -2844,6 +2854,7 @@ async function enrichFavoritesWithLiveStatus(favorites) {
   if (!favorites.length) return [];
   const enriched = favorites.map((item) =>
     Object.assign({}, item, {
+      cover: normalizeRoomCover(item.platform, item.cover),
       platformName: PLATFORMS[item.platform] ? PLATFORMS[item.platform].name : item.platform,
       favorited: true,
       live: item.live !== false,
@@ -2901,7 +2912,7 @@ async function enrichFavoritesWithLiveStatus(favorites) {
           const d = json.data;
           item.live = Number(d.live_status) === 1;
           if (d.title) item.title = d.title;
-          if (d.user_cover || d.keyframe) item.cover = toHttps(d.user_cover || d.keyframe);
+          if (d.user_cover || d.keyframe) item.cover = normalizeRoomCover("bilibili", d.user_cover || d.keyframe);
           if (d.area_name) item.category = d.area_name;
           item.online = parseOnlineCount(d.online);
         } else if (target.platform === "huya" && json && json.data) {
@@ -3648,7 +3659,7 @@ const actions = {
           id: sibId,
           title: sibTitle,
           url: buildSignedStreamUrl(sibProto, sibQuery, 7200),
-          logo: toHttps(sib.cover || ""),
+          logo: normalizeRoomCover(sib.platform, sib.cover),
           isLive: true,
         });
       }
@@ -3708,7 +3719,7 @@ const actions = {
       roomUrl: room.roomUrl || canonicalRoomUrl(platform, roomId),
       title: String(room.title || `直播间 ${roomId}`),
       anchor: String(room.anchor || ""),
-      cover: toHttps(room.cover || ""),
+      cover: normalizeRoomCover(platform, room.cover),
       category: String(room.category || ""),
       online: parseOnlineCount(room.online),
       addedAt: Date.now(),

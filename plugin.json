@@ -2,7 +2,7 @@
   "apiVersion": "2.0",
   "id": "lzc-movie-live",
   "name": "聚合直播",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "minAppVersion": "1.0.8",
   "author": "AXY520",
   "description": "虎牙、斗鱼、B站直播广场与搜索，支持抖音与小红书链接直达，点击调用本地播放器实时播放",

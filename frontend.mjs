@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, defineComponent, h, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 
 const TRANSLATIONS = {
   zh: {
@@ -502,7 +502,7 @@ export async function register(ctx) {
         return h("div", { class: "yol-dialog-body yol-bili-qr" }, [
           qrImage.value
             ? h("div", { class: "yol-bili-qr-card" }, [
-                h("img", { src: qrImage.value, alt: t("biliQrAlt") }),
+                h("img", { src: qrImage.value, decoding: "async", alt: t("biliQrAlt") }),
               ])
             : null,
           h("p", { class: "yol-bili-qr-status", role: "status" }, t(qrStatus.value)),
@@ -627,7 +627,7 @@ export async function register(ctx) {
         return h("div", { class: "yol-dialog-body" }, [
           h("div", { class: "yol-room-banner" }, [
             cur.cover
-              ? h("img", { class: "yol-room-thumb", src: cur.cover, referrerpolicy: "no-referrer", alt: "" })
+              ? h("img", { class: "yol-room-thumb", src: cur.cover, decoding: "async", referrerpolicy: "no-referrer", alt: "" })
               : null,
             h("div", { class: "yol-room-meta" }, [
               h("div", { class: "yol-room-title", title: cur.title }, cur.title || cur.roomId),
@@ -919,11 +919,13 @@ export async function register(ctx) {
       let scrollObserver = null;
       let scrollParentEl = null;
       let scrollListenerTarget = null;
+      let scrollCheckFrame = null;
       let autoTopUpCount = 0;
       let emptyAppendStreak = 0;
       let visibilityMutationObserver = null;
       let visibilityIntersectionObserver = null;
       let wasHidden = false;
+      let isDeactivated = false;
 
       function findScrollParent(el) {
         if (!el || typeof window === "undefined" || typeof window.getComputedStyle !== "function") return null;
@@ -967,6 +969,18 @@ export async function register(ctx) {
           autoTopUpCount = 0;
           void fetchRooms(true);
         }
+      }
+
+      function scheduleScrollCheck() {
+        if (typeof window.requestAnimationFrame !== "function" || typeof window.cancelAnimationFrame !== "function") {
+          handleScrollCheck();
+          return;
+        }
+        if (scrollCheckFrame !== null) return;
+        scrollCheckFrame = window.requestAnimationFrame(() => {
+          scrollCheckFrame = null;
+          handleScrollCheck();
+        });
       }
 
       function handlePillsWheel(ev) {
@@ -1159,15 +1173,24 @@ export async function register(ctx) {
         reloadFromStart();
       }
 
-      function setupScrollListener() {
+      function removeScrollListener() {
         if (scrollListenerTarget && typeof scrollListenerTarget.removeEventListener === "function") {
-          scrollListenerTarget.removeEventListener("scroll", handleScrollCheck);
-          scrollListenerTarget = null;
+          scrollListenerTarget.removeEventListener("scroll", scheduleScrollCheck);
         }
+        scrollListenerTarget = null;
+        if (scrollCheckFrame !== null) {
+          window.cancelAnimationFrame(scrollCheckFrame);
+          scrollCheckFrame = null;
+        }
+      }
+
+      function setupScrollListener() {
+        removeScrollListener();
+        if (isDeactivated || wasHidden) return;
         scrollParentEl = findScrollParent(rootRef.value);
         const target = scrollParentEl || (typeof window !== "undefined" ? window : null);
         if (target && typeof target.addEventListener === "function") {
-          target.addEventListener("scroll", handleScrollCheck, { passive: true });
+          target.addEventListener("scroll", scheduleScrollCheck, { passive: true });
           scrollListenerTarget = target;
         }
       }
@@ -1191,6 +1214,17 @@ export async function register(ctx) {
         scrollObserver.observe(sentinelRef.value);
       }
 
+      function handleVisibilityChange(hidden) {
+        if (hidden === wasHidden) return;
+        wasHidden = hidden;
+        if (hidden) {
+          removeScrollListener();
+        } else if (!isDeactivated) {
+          setupScrollListener();
+          void handlePageReenter();
+        }
+      }
+
       function setupVisibilityWatchers() {
         const root = rootRef.value;
         if (!root || typeof window === "undefined") return;
@@ -1206,13 +1240,7 @@ export async function register(ctx) {
             stackPageEl.getAttribute("aria-hidden") === "true";
           wasHidden = isElHidden();
           visibilityMutationObserver = new MutationObserver(() => {
-            const hiddenNow = isElHidden();
-            if (hiddenNow) {
-              wasHidden = true;
-            } else if (wasHidden) {
-              wasHidden = false;
-              void handlePageReenter();
-            }
+            handleVisibilityChange(isElHidden());
           });
           visibilityMutationObserver.observe(stackPageEl, {
             attributes: true,
@@ -1220,13 +1248,7 @@ export async function register(ctx) {
           });
         } else if (typeof IntersectionObserver !== "undefined") {
           visibilityIntersectionObserver = new IntersectionObserver((entries) => {
-            const visible = entries.some((e) => e.isIntersecting);
-            if (!visible) {
-              wasHidden = true;
-            } else if (wasHidden) {
-              wasHidden = false;
-              void handlePageReenter();
-            }
+            handleVisibilityChange(!entries.some((e) => e.isIntersecting));
           });
           visibilityIntersectionObserver.observe(root);
         }
@@ -1237,9 +1259,9 @@ export async function register(ctx) {
       });
 
       onMounted(async () => {
+        setupVisibilityWatchers();
         setupScrollListener();
         setupScrollObserver();
-        setupVisibilityWatchers();
         const shouldRefresh = await syncRefreshOnOpenPref();
         if (shouldRefresh || !cachedPageSnapshot || !items.value.length) {
           reloadFromStart();
@@ -1249,7 +1271,16 @@ export async function register(ctx) {
       });
 
       onActivated(() => {
+        if (isDeactivated) {
+          isDeactivated = false;
+          setupScrollListener();
+        }
         void handlePageReenter();
+      });
+
+      onDeactivated(() => {
+        isDeactivated = true;
+        removeScrollListener();
       });
 
       onBeforeUnmount(() => {
@@ -1257,10 +1288,7 @@ export async function register(ctx) {
           clearTimeout(searchDebounceTimer);
           searchDebounceTimer = null;
         }
-        if (scrollListenerTarget && typeof scrollListenerTarget.removeEventListener === "function") {
-          scrollListenerTarget.removeEventListener("scroll", handleScrollCheck);
-          scrollListenerTarget = null;
-        }
+        removeScrollListener();
         if (scrollObserver) {
           scrollObserver.disconnect();
           scrollObserver = null;

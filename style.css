@@ -65,6 +65,55 @@
   color: var(--text-secondary, #64748b);
 }
 
+.yol-bili-qr {
+  align-items: center;
+  text-align: center;
+}
+
+.yol-bili-qr-card {
+  box-sizing: border-box;
+  width: min(208px, 100%);
+  padding: 8px;
+  border: 1px solid var(--divider, rgba(148, 163, 184, 0.25));
+  border-radius: 12px;
+  background: #fff;
+}
+
+.yol-bili-qr-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.yol-bili-qr-status {
+  margin: 0;
+  color: var(--text-primary, inherit);
+  font-size: 14px;
+}
+
+.yol-bili-account {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--page-secondary, rgba(148, 163, 184, 0.08));
+  color: var(--text-primary, inherit);
+  overflow-wrap: anywhere;
+}
+
+.yol-bili-actions,
+.yol-bili-unlock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.yol-bili-qr .yol-bili-actions {
+  justify-content: center;
+}
+
 .yol-error-box {
   padding: 10px 12px;
   border-radius: 8px;
@@ -380,19 +429,6 @@
   width: 13px;
   height: 13px;
   flex-shrink: 0;
-}
-
-@keyframes yol-spin-kf {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.yol-spin {
-  animation: yol-spin-kf 0.8s linear infinite;
 }
 
 /* Unified pill-styled search box matching Platform / Category segmented bar */

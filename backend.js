@@ -258,7 +258,7 @@ function getPlatformCookie(platform) {
   return getSettingCookie(platform);
 }
 
-function setPlatformCookie(platform, rawCookie, accountHint) {
+function setPlatformCookie(platform, rawCookie, accountHint, profile) {
   const store = loadAllCookies();
   const normalized = normalizeCookieString(rawCookie);
   if (!normalized) {
@@ -268,6 +268,7 @@ function setPlatformCookie(platform, rawCookie, accountHint) {
       cookie: normalized,
       accountHint: accountHint || deriveCookieHint(platform, normalized),
       updatedAt: Date.now(),
+      ...profile,
     };
   }
   kvSet(KV_COOKIES, store);
@@ -288,8 +289,7 @@ function deriveCookieHint(platform, rawCookie) {
   const map = parseCookiePairs(rawCookie);
   if (platform === "bilibili") {
     const uid = map.get("DedeUserID");
-    if (uid) return `UID ${uid}`;
-    if (map.get("SESSDATA")) return "已配置 SESSDATA";
+    return uid ? `UID ${uid}` : "";
   } else if (platform === "douyu") {
     const nick = map.get("acf_nickname") || map.get("acf_username");
     if (nick) {
@@ -317,9 +317,11 @@ function getAuthStatusPayload() {
     const cookie = kvCookie || settingCookie;
     const fromSettings = !kvCookie && Boolean(settingCookie);
     const loggedIn = Boolean(cookie);
+    const hasStoredProfile = pid === "bilibili" && kvCookie && typeof entry === "object";
+    const fallbackHint = fromSettings && pid !== "bilibili" ? "已在插件设置中配置" : "";
     const hint =
       (!fromSettings && entry && typeof entry === "object" && entry.accountHint) ||
-      (loggedIn ? deriveCookieHint(pid, cookie) || (fromSettings ? "已在插件设置中配置" : "") : "");
+      (loggedIn ? deriveCookieHint(pid, cookie) || fallbackHint : "");
     return {
       platform: pid,
       name: PLATFORMS[pid].name,
@@ -328,6 +330,8 @@ function getAuthStatusPayload() {
       fromSettings,
       accountHint: hint,
       updatedAt: (entry && typeof entry === "object" && entry.updatedAt) || 0,
+      ...(hasStoredProfile && entry.uname ? { uname: entry.uname } : {}),
+      ...(hasStoredProfile && entry.face ? { face: entry.face } : {}),
     };
   });
   return {
@@ -2932,6 +2936,46 @@ async function enrichFavoritesWithLiveStatus(favorites) {
 
 // ==================== Bilibili QR Login + Pure JS SVG QR Encoder ====================
 
+async function fetchBilibiliProfile(cookie) {
+  try {
+    const nav = await fetchJson("https://api.bilibili.com/x/web-interface/nav", {
+      headers: biliHeaders("https://www.bilibili.com/", cookie),
+      timeoutMs: 5000,
+    });
+    const profile = nav && nav.data;
+    if (profile && profile.isLogin) {
+      return {
+        ...(profile.uname ? { uname: String(profile.uname) } : {}),
+        ...(profile.face ? { face: toHttps(profile.face) } : {}),
+      };
+    }
+  } catch {
+    // The cookie's UID is still available when nav fails.
+  }
+  return {};
+}
+
+async function getLatestAuthStatus() {
+  const auth = getAuthStatusPayload();
+  const bili = auth.platforms.find((entry) => entry.platform === "bilibili");
+  if (!bili.fromSettings) return auth;
+
+  try {
+    const cookie = getSettingCookie("bilibili");
+    const cacheKey = "cache:bili-settings-profile:" + sha256Hex(cookie);
+    let profile = kvGet(cacheKey, null);
+    if (!profile) {
+      profile = await fetchBilibiliProfile(cookie);
+      kvSet(cacheKey, profile, 600);
+    }
+    Object.assign(bili, profile);
+    if (profile.uname) bili.accountHint = profile.uname;
+  } catch {
+    // Profile lookup and caching are optional.
+  }
+  return auth;
+}
+
 const QR_VERSION_SPECS_L = [
   { version: 1, totalCodewords: 26, ecCodewordsPerBlock: 7, group1Blocks: 1, group1DataCodewords: 19, group2Blocks: 0, group2DataCodewords: 0, alignmentCenters: [] },
   { version: 2, totalCodewords: 44, ecCodewordsPerBlock: 10, group1Blocks: 1, group1DataCodewords: 34, group2Blocks: 0, group2DataCodewords: 0, alignmentCenters: [6, 18] },
@@ -3143,7 +3187,7 @@ function renderQrSvgDataUrl(text) {
   for (let i = 0; i < 7; i++) grid[(size - 1 - i) * size + 8] = fb(14 - i);
   for (let i = 0; i < 8; i++) grid[8 * size + (size - 8 + i)] = fb(7 - i);
 
-  const margin = 2;
+  const margin = 4;
   const viewSize = size + margin * 2;
   const parts = [];
   for (let r = 0; r < size; r++) {
@@ -3161,7 +3205,7 @@ function renderQrSvgDataUrl(text) {
   }
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewSize} ${viewSize}" shape-rendering="crispEdges">` +
-    `<rect width="${viewSize}" height="${viewSize}" fill="#ffffff" rx="1.5"/>` +
+    `<rect width="${viewSize}" height="${viewSize}" fill="#ffffff"/>` +
     `<path d="${parts.join("")}" fill="#111318"/>` +
     `</svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -3674,7 +3718,7 @@ const actions = {
   },
 
   async authStatus() {
-    return getAuthStatusPayload();
+    return getLatestAuthStatus();
   },
 
   async saveCookie(payload) {
@@ -3705,7 +3749,7 @@ const actions = {
     const platform = payload && payload.platform ? String(payload.platform).trim().toLowerCase() : "";
     if (platform && !PLATFORMS[platform]) throw new Error("未知平台");
     clearPlatformCookie(platform);
-    return getAuthStatusPayload();
+    return getLatestAuthStatus();
   },
 
   async bilibiliQrGenerate() {
@@ -3718,11 +3762,12 @@ const actions = {
     }
     const key = String(json.data.qrcode_key);
     const url = String(json.data.url);
+    const qrSvgDataUrl = renderQrSvgDataUrl(url);
     kvSet(`qr:${key}`, { createdAt: Date.now() }, 240);
     return {
       key,
       url,
-      qrSvgDataUrl: renderQrSvgDataUrl(url),
+      qrSvgDataUrl,
       expiresAt: Date.now() + 180000,
     };
   },
@@ -3738,6 +3783,7 @@ const actions = {
     );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
+    if (!json || json.code !== 0) throw new Error((json && json.message) || "B站二维码查询失败");
     const data = (json && json.data) || {};
     const code = Number(data.code);
     if (code === 86101) return { status: "pending", message: "等待手机 B站 App 扫码" };
@@ -3757,42 +3803,33 @@ const actions = {
       const eq = pair.indexOf("=");
       if (eq > 0) merged.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
     }
-    if (data.url) {
-      try {
-        const u = new URL(String(data.url));
-        for (const name of ["SESSDATA", "bili_jct", "DedeUserID", "DedeUserID__ckMd5", "sid"]) {
-          const v = u.searchParams.get(name);
-          if (v) merged.set(name, v);
+    const callbackUrl = String(data.url || "").split("#", 1)[0];
+    for (const [, name, value] of callbackUrl.matchAll(/[?&](SESSDATA|bili_jct|DedeUserID|DedeUserID__ckMd5|sid)=([^&#]+)/g)) {
+      if (!merged.get(name)) {
+        try {
+          merged.set(name, decodeURIComponent(value));
+        } catch {
+          // Ignore malformed callback parameters.
         }
-      } catch {
-        // Ignore
       }
     }
 
+    if (!merged.get("SESSDATA")) {
+      kvDelete(`qr:${key}`);
+      throw new Error("B站扫码确认后未返回登录凭据");
+    }
     const cookieStr = Array.from(merged.entries())
       .map(([k, v]) => `${k}=${v}`)
       .join("; ");
-    let accountHint = "";
-    if (cookieStr) {
-      try {
-        const nav = await fetchJson("https://api.bilibili.com/x/web-interface/nav", {
-          headers: biliHeaders("https://www.bilibili.com/", cookieStr),
-          timeoutMs: 5000,
-        });
-        if (nav && nav.data && nav.data.isLogin && nav.data.uname) {
-          accountHint = String(nav.data.uname);
-        }
-      } catch {
-        // Optional
-      }
-      setPlatformCookie("bilibili", cookieStr, accountHint);
-    }
+    const profile = await fetchBilibiliProfile(cookieStr);
+    const { accountHint } = setPlatformCookie("bilibili", cookieStr, profile.uname, profile);
     kvDelete(`qr:${key}`);
     return {
       status: "success",
       message: accountHint ? `已登录：${accountHint}` : "B站登录成功",
       accountHint,
-      auth: getAuthStatusPayload(),
+      ...profile,
+      auth: await getLatestAuthStatus(),
     };
   },
 

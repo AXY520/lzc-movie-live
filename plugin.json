@@ -2,7 +2,7 @@
   "apiVersion": "2.0",
   "id": "lzc-movie-live",
   "name": "聚合直播",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "minAppVersion": "1.0.8",
   "author": "AXY520",
   "description": "虎牙、斗鱼、B站直播广场与搜索，支持抖音与小红书链接直达，点击调用本地播放器实时播放",
@@ -93,7 +93,7 @@
       "type": "password",
       "secret": true,
       "placeholder": "可选，粘贴完整 Cookie（含 SESSDATA）以解锁高画质",
-      "description": "用于解锁 B站 原画/蓝光等高画质直播流，留空则匿名观看"
+      "description": "用于解锁 B站原画/蓝光等高画质直播流，也可在聚合直播右上角扫码登录"
     },
     {
       "key": "douyuCookie",

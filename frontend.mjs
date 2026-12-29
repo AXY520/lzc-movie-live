@@ -1,4 +1,4 @@
-import { defineComponent, h, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, defineComponent, h, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 const TRANSLATIONS = {
   zh: {
@@ -17,7 +17,7 @@ const TRANSLATIONS = {
     "settings.refreshOnOpen.label": "每次打开自动刷新",
     "settings.refreshOnOpen.description": "开启后每次打开或切回「聚合直播」页面自动拉取最新直播列表；关闭则保留上次列表，仅手动点击刷新时更新",
     "settings.bilibiliCookie.label": "B站登录 Cookie",
-    "settings.bilibiliCookie.description": "用于解锁 B站 原画/蓝光等高画质直播流，留空则匿名观看",
+    "settings.bilibiliCookie.description": "用于解锁 B站原画/蓝光等高画质直播流，也可在聚合直播右上角扫码登录",
     "settings.douyuCookie.label": "斗鱼登录 Cookie",
     "settings.douyuCookie.description": "用于解锁斗鱼高画质直播流，留空则匿名观看",
     "settings.huyaCookie.label": "虎牙登录 Cookie",
@@ -62,6 +62,27 @@ const TRANSLATIONS = {
     qualityLabel: "清晰度",
     lineLabel: "CDN 线路",
     loginRequiredHint: "需登录",
+    biliQrLogin: "扫码登录",
+    biliAccountTitle: "B站账号",
+    biliLoggedIn: "B站已登录",
+    biliQrSource: "扫码登录",
+    biliSettingsSource: "插件设置 Cookie",
+    biliQrSwitch: "重新扫码换号",
+    biliBackToAccount: "返回账号",
+    biliLogout: "退出登录",
+    biliLogoutFailed: "退出登录失败，请重试",
+    biliClearInSettings: "请在「设置 → 插件管理 → 聚合直播 → 设置」中清除 B站 Cookie。",
+    biliQrAlt: "B站登录二维码",
+    biliQrLoading: "正在生成二维码…",
+    biliQrPending: "请用手机 B站 App 扫码",
+    biliQrScanned: "已扫码，请在手机上确认",
+    biliQrExpired: "二维码已过期",
+    biliQrSuccess: "B站登录成功",
+    biliQrGenerateFailed: "生成二维码失败，请刷新重试",
+    biliQrPollFailed: "暂时无法查询扫码状态，正在重试…",
+    biliQrRefresh: "刷新二维码",
+    biliQrHelp: "扫码可解锁 B站原画/蓝光，登录凭据仅保存在当前用户的私有存储中。斗鱼和虎牙 Cookie 可在宿主插件设置中配置。",
+    biliQrUnlock: "登录 B站账号可解锁原画/蓝光",
     playNow: "立即播放",
     viewersUnitWan: "万",
   },
@@ -81,7 +102,7 @@ const TRANSLATIONS = {
     "settings.refreshOnOpen.label": "Refresh on Open",
     "settings.refreshOnOpen.description": "Automatically refresh live rooms every time the Live Streams page is opened; when off, keep the last loaded list until manually refreshed",
     "settings.bilibiliCookie.label": "Bilibili Cookie",
-    "settings.bilibiliCookie.description": "Optional Cookie (with SESSDATA) to unlock higher Bilibili stream bitrates",
+    "settings.bilibiliCookie.description": "Unlock higher Bilibili stream quality with a Cookie or use QR login in the Live Streams title bar",
     "settings.douyuCookie.label": "Douyu Cookie",
     "settings.douyuCookie.description": "Optional Cookie to unlock higher Douyu stream bitrates",
     "settings.huyaCookie.label": "Huya Cookie",
@@ -126,6 +147,27 @@ const TRANSLATIONS = {
     qualityLabel: "Quality",
     lineLabel: "CDN Line",
     loginRequiredHint: "Login",
+    biliQrLogin: "Bilibili QR",
+    biliAccountTitle: "Bilibili Account",
+    biliLoggedIn: "Signed in to Bilibili",
+    biliQrSource: "QR login",
+    biliSettingsSource: "Cookie from plugin settings",
+    biliQrSwitch: "Scan to switch accounts",
+    biliBackToAccount: "Back to account",
+    biliLogout: "Sign out",
+    biliLogoutFailed: "Could not sign out. Please try again.",
+    biliClearInSettings: "Clear the Bilibili Cookie in Settings → Plugin Management → Live Streams → Settings.",
+    biliQrAlt: "Bilibili login QR code",
+    biliQrLoading: "Generating QR code…",
+    biliQrPending: "Scan with the Bilibili app",
+    biliQrScanned: "Code scanned. Confirm on your phone.",
+    biliQrExpired: "QR code expired",
+    biliQrSuccess: "Signed in to Bilibili",
+    biliQrGenerateFailed: "Could not generate a QR code. Refresh to try again.",
+    biliQrPollFailed: "Could not check login status. Retrying…",
+    biliQrRefresh: "Refresh QR code",
+    biliQrHelp: "Sign in to unlock Bilibili’s highest live stream quality. Credentials are stored privately for your user. Set Douyu and Huya Cookies in the host’s plugin settings.",
+    biliQrUnlock: "Sign in to Bilibili to unlock higher quality",
     playNow: "Play Now",
     viewersUnitWan: "0k",
   },
@@ -200,6 +242,40 @@ export async function register(ctx) {
 
   const favoriteStateMap = ref(new Map());
   const latestSiblingsByScope = new Map();
+  const biliAccount = ref(null);
+  let pendingBiliAuth = null;
+
+  function applyBiliAuth(auth) {
+    pendingBiliAuth = null;
+    biliAccount.value = auth?.platforms?.find((entry) => entry.platform === "bilibili") || null;
+  }
+
+  function refreshBiliAuth() {
+    if (pendingBiliAuth) return pendingBiliAuth;
+    const request = ctx.plugin.invoke("authStatus")
+      .then((auth) => {
+        if (pendingBiliAuth === request) applyBiliAuth(auth);
+      })
+      .catch(() => {
+        if (pendingBiliAuth === request) pendingBiliAuth = null;
+      });
+    pendingBiliAuth = request;
+    return request;
+  }
+
+  function biliAccountLabel() {
+    return biliAccount.value?.uname || biliAccount.value?.accountHint || t("biliLoggedIn");
+  }
+
+  const pageToolbarActions = computed(() => {
+    const loggedIn = biliAccount.value?.loggedIn;
+    return [{
+      label: loggedIn ? biliAccountLabel() : t("biliQrLogin"),
+      tone: "default",
+      ...(loggedIn ? { dot: "success" } : {}),
+      onClick: () => openBiliQrDialog(),
+    }];
+  });
 
   function platformLabel(pid) {
     const map = {
@@ -297,7 +373,160 @@ export async function register(ctx) {
     return Boolean(room.favorited);
   }
 
-  // ==================== Dialog 1: Room Quality / Line / Favorite Options ====================
+  const BiliQrDialog = defineComponent({
+    name: "YolBiliQrDialog",
+    props: {
+      onClose: { type: Function, required: true },
+      onLogin: { type: Function, default: null },
+    },
+    setup(props) {
+      const view = ref("loading");
+      const qrImage = ref("");
+      const qrStatus = ref("biliQrLoading");
+      const signingOut = ref(false);
+      let pollTimer = null;
+      let attempt = 0;
+      let closed = false;
+
+      function stopPolling() {
+        attempt++;
+        if (pollTimer !== null) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      function showAccount() {
+        stopPolling();
+        view.value = "account";
+      }
+
+      async function startQr() {
+        stopPolling();
+        const currentAttempt = attempt;
+        view.value = "qr";
+        qrImage.value = "";
+        qrStatus.value = "biliQrLoading";
+
+        try {
+          const qr = await ctx.plugin.invoke("bilibiliQrGenerate");
+          if (currentAttempt !== attempt) return;
+          qrImage.value = qr.qrSvgDataUrl;
+          qrStatus.value = "biliQrPending";
+          let polling = false;
+
+          pollTimer = setInterval(async () => {
+            if (polling || currentAttempt !== attempt) return;
+            polling = true;
+            try {
+              const result = await ctx.plugin.invoke("bilibiliQrPoll", { key: qr.key });
+              if (currentAttempt !== attempt) {
+                if (result.status === "success") void refreshBiliAuth();
+                return;
+              }
+              if (result.status === "success") {
+                stopPolling();
+                qrStatus.value = "biliQrSuccess";
+                applyBiliAuth(result.auth);
+                ctx.ui.toast.success(t("biliQrSuccess"));
+                props.onClose();
+                props.onLogin?.();
+              } else if (result.status === "expired") {
+                stopPolling();
+                qrStatus.value = "biliQrExpired";
+              } else {
+                qrStatus.value = result.status === "scanned" ? "biliQrScanned" : "biliQrPending";
+              }
+            } catch {
+              if (currentAttempt !== attempt) return;
+              if (Date.now() >= qr.expiresAt) {
+                stopPolling();
+                qrStatus.value = "biliQrExpired";
+              } else {
+                qrStatus.value = "biliQrPollFailed";
+              }
+            } finally {
+              polling = false;
+            }
+          }, 2500);
+        } catch {
+          if (currentAttempt === attempt) qrStatus.value = "biliQrGenerateFailed";
+        }
+      }
+
+      async function logout() {
+        signingOut.value = true;
+        try {
+          const auth = await ctx.plugin.invoke("clearCookie", { platform: "bilibili" });
+          applyBiliAuth(auth);
+          if (!closed && !biliAccount.value?.loggedIn) void startQr();
+        } catch {
+          if (!closed) ctx.ui.toast.error(t("biliLogoutFailed"));
+        } finally {
+          signingOut.value = false;
+        }
+      }
+
+      onMounted(async () => {
+        await refreshBiliAuth();
+        if (closed) return;
+        if (biliAccount.value?.loggedIn) showAccount();
+        else void startQr();
+      });
+
+      onBeforeUnmount(() => {
+        closed = true;
+        stopPolling();
+      });
+
+      return () => {
+        const account = biliAccount.value;
+        if (view.value === "loading") {
+          return h("div", { class: "yol-loading-center" }, [h(Loading)]);
+        }
+        if (view.value === "account") {
+          return h("div", { class: "yol-dialog-body" }, [
+            h("div", { class: "yol-bili-account" }, [
+              h("strong", null, biliAccountLabel()),
+              h("span", { class: "yol-hint" }, t(account?.fromSettings ? "biliSettingsSource" : "biliQrSource")),
+            ]),
+            h("div", { class: "yol-bili-actions" }, [
+              h(Button, { variant: "default", disabled: signingOut.value, onClick: startQr }, () => t("biliQrSwitch")),
+              account?.loggedIn && !account.fromSettings
+                ? h(Button, { variant: "text", loading: signingOut.value, disabled: signingOut.value, onClick: logout }, () => t("biliLogout"))
+                : null,
+            ]),
+            account?.fromSettings ? h("p", { class: "yol-hint" }, t("biliClearInSettings")) : null,
+          ]);
+        }
+        return h("div", { class: "yol-dialog-body yol-bili-qr" }, [
+          qrImage.value
+            ? h("div", { class: "yol-bili-qr-card" }, [
+                h("img", { src: qrImage.value, alt: t("biliQrAlt") }),
+              ])
+            : null,
+          h("p", { class: "yol-bili-qr-status", role: "status" }, t(qrStatus.value)),
+          h("div", { class: "yol-bili-actions" }, [
+            h(Button, { variant: "default", disabled: qrStatus.value === "biliQrLoading", onClick: startQr }, () => t("biliQrRefresh")),
+            account?.loggedIn
+              ? h(Button, { variant: "text", onClick: showAccount }, () => t("biliBackToAccount"))
+              : null,
+          ]),
+          h("p", { class: "yol-hint" }, t("biliQrHelp")),
+        ]);
+      };
+    },
+  });
+
+  function openBiliQrDialog(onLogin) {
+    const handle = ctx.ui.openDialog({
+      title: t("biliAccountTitle"),
+      component: BiliQrDialog,
+      props: { onLogin, onClose: () => handle.close() },
+    });
+  }
+
+  // ==================== Room Quality / Line / Favorite Options ====================
 
   const RoomOptionsDialog = defineComponent({
     name: "YolRoomOptionsDialog",
@@ -316,6 +545,7 @@ export async function register(ctx) {
       const selectedLine = ref("");
       const selectedProtocol = ref("flv");
       const fav = ref(isFavorited(props.room));
+      let roomOpen = true;
 
       async function loadInspect(opts) {
         loading.value = true;
@@ -354,7 +584,12 @@ export async function register(ctx) {
       }
 
       onMounted(() => {
+        if (props.room.platform === "bilibili") void refreshBiliAuth();
         void loadInspect();
+      });
+
+      onBeforeUnmount(() => {
+        roomOpen = false;
       });
 
       const handlePlay = async () => {
@@ -386,6 +621,8 @@ export async function register(ctx) {
         const lines = (info.value && info.value.lines) || [];
         const hasFlv = info.value ? Boolean(info.value.hasFlv) : true;
         const hasHls = info.value ? Boolean(info.value.hasHls) : false;
+        const showBiliUnlock = props.room.platform === "bilibili" &&
+          !biliAccount.value?.loggedIn && qualities.some((q) => q.locked);
 
         return h("div", { class: "yol-dialog-body" }, [
           h("div", { class: "yol-room-banner" }, [
@@ -472,6 +709,19 @@ export async function register(ctx) {
                         )
                       )
                     )
+                  : null,
+
+                showBiliUnlock
+                  ? h("div", { class: "yol-bili-unlock" }, [
+                      h("span", { class: "yol-hint" }, t("biliQrUnlock")),
+                      h(Button, {
+                        size: "small",
+                        variant: "text",
+                        onClick: () => openBiliQrDialog(() => {
+                          if (roomOpen) void loadInspect();
+                        }),
+                      }, () => t("biliQrLogin")),
+                    ])
                   : null,
 
                 lines.length > 1
@@ -850,6 +1100,7 @@ export async function register(ctx) {
       }
 
       async function handlePageReenter() {
+        void refreshBiliAuth();
         const shouldRefresh = await syncRefreshOnOpenPref();
         if (!shouldRefresh) return;
         if (Date.now() - lastFetchAt < 600) return;
@@ -1053,7 +1304,7 @@ export async function register(ctx) {
         const refreshSvg = h(
           "svg",
           {
-            class: ["yol-refresh-icon", loading.value && "yol-spin"],
+            class: "yol-refresh-icon",
             viewBox: "0 0 16 16",
             fill: "none",
             "aria-hidden": "true",
@@ -1256,12 +1507,15 @@ export async function register(ctx) {
     },
   });
 
+  void refreshBiliAuth();
+
   return {
     page: {
       label: t("pageLabel"),
       title: t("pageTitle"),
       icon: "tv",
       component: LivePlazaPage,
+      toolbarActions: pageToolbarActions,
     },
 
     homeSections: [
